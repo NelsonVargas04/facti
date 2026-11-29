@@ -177,7 +177,7 @@ export function PagosReales({ inicial, uso, titular, email, volvio }: { inicial:
               <IncluyePro animado={false} />
               <div className="mt-auto flex flex-col gap-2">
                 <ElegirPago
-                  etiqueta={s?.estado === 'pending' ? 'Terminar el pago' : 'Volver a Pro'}
+                  etiqueta="Volver a Pro"
                   importe={enPesosHoy}
                   email={emailMp}
                   setEmail={setEmailMp}
@@ -236,7 +236,7 @@ export function PagosReales({ inicial, uso, titular, email, volvio }: { inicial:
                   cobra solo cada mes y das de baja cuando quieras.
                 </p>
                 <ElegirPago
-                  etiqueta={s?.estado === 'pending' ? 'Terminar el pago' : `Pasar a Pro · US$${e.precioUsd}/mes`}
+                  etiqueta={`Pasar a Pro · US$${e.precioUsd}/mes`}
                   importe={enPesosHoy}
                   email={emailMp}
                   setEmail={setEmailMp}
