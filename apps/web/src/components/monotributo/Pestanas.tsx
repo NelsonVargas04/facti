@@ -1,7 +1,7 @@
 'use client';
 
 import { AvisoApi } from '@/components/AvisoApi';
-import { GraficoFacturacion } from '@/components/GraficoFacturacion';
+import { PanelFacturacion } from '@/components/monotributo/PanelFacturacion';
 import { Icon } from '@/components/Icon';
 import type { Cuenta, ErrorApi, EscalaMonotributo, Resumen, Topes } from '@/lib/api';
 import { AlertasTopes } from '@/components/monotributo/AlertasTopes';
@@ -56,20 +56,22 @@ export function ResumenMonotributo({
   const r = resumen.dato;
   const total = r.ultimos12Meses.facturado;
   const t = topesDe(escala);
+  const letra = cuenta?.categoria?.toUpperCase();
+  const corresponde = categoriaQueCorresponde(total, t);
   return (
     <>
       <AlertasTopes alertas={topes?.analisis.alertas} />
-      <section className="flex flex-col gap-5 rounded-tarjeta bg-superficie p-5 shadow-tarjeta sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-[22px] font-bold">Tu facturación</h2>
-            <p className="text-texto-suave">Últimos 12 meses: lo que ARCA mira para tu categoría.</p>
-          </div>
-          <VerCategorias categoria={cuenta?.categoria} corresponde={categoriaQueCorresponde(total, t)} />
-        </div>
-        <BarraTope facturado={total} categoria={cuenta?.categoria} escala={escala} desde={r.ultimos12Meses.desde} hasta={hoyISO()} />
-      </section>
-      <GraficoFacturacion porMes={r.ultimos12Meses.porMes} total={total} categoria={cuenta?.categoria} conTope={false} />
+      <PanelFacturacion
+        porMes={r.ultimos12Meses.porMes}
+        total={total}
+        tope={letra ? t[letra] : undefined}
+        letra={letra}
+        corresponde={corresponde}
+        desde={r.ultimos12Meses.desde}
+        hasta={hoyISO()}
+        vigenteDesde={escala?.vigenteDesde}
+        accion={<VerCategorias categoria={cuenta?.categoria} corresponde={corresponde} />}
+      />
       <FacturacionCompleta topes={topes} onImportado={onImportado} />
     </>
   );
