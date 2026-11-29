@@ -80,9 +80,14 @@ type PedidoSuscripcion struct {
 	ImporteARS float64
 	VolverA    string    // URL a la que vuelve después del checkout
 	Inicio     time.Time // primer cobro; cero = ahora (sirve para volver a Pro sin cobrar dos veces el mismo mes)
+	// TarjetaToken es la ficha de la tarjeta que arma el formulario de Mercado Pago en la web (Facti nunca
+	// ve los datos de la tarjeta). Con ficha, la suscripción queda autorizada al toque y se cobra sola cada
+	// mes, sin pasar por el checkout ni pedir cuenta de Mercado Pago.
+	TarjetaToken string
 }
 
-// CrearSuscripcion crea la suscripción "pendiente" y devuelve la URL del checkout de Mercado Pago.
+// CrearSuscripcion crea la suscripción: "pendiente" con la URL del checkout de Mercado Pago, o ya
+// "autorizada" si viene con la ficha de una tarjeta.
 func (c *Cliente) CrearSuscripcion(ctx context.Context, p PedidoSuscripcion) (Suscripcion, error) {
 	recurrencia := map[string]any{
 		"frequency":          1,
@@ -100,6 +105,10 @@ func (c *Cliente) CrearSuscripcion(ctx context.Context, p PedidoSuscripcion) (Su
 		"back_url":           p.VolverA,
 		"status":             Pendiente,
 		"auto_recurring":     recurrencia,
+	}
+	if p.TarjetaToken != "" {
+		cuerpo["card_token_id"] = p.TarjetaToken
+		cuerpo["status"] = Autorizada
 	}
 	var s Suscripcion
 	err := c.pedir(ctx, http.MethodPost, "/preapproval", cuerpo, &s)

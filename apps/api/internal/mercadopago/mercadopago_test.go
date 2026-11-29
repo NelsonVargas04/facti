@@ -75,6 +75,14 @@ func TestCrearSuscripcion(t *testing.T) {
 		t.Fatalf("pedido a Mercado Pago: %v", recibido)
 	}
 
+	// Con la ficha de la tarjeta: va card_token_id y queda autorizada (sin checkout).
+	if _, err := Nuevo("TEST-token", srv.URL).CrearSuscripcion(context.Background(), PedidoSuscripcion{Email: "lucia@ejemplo.com", ImporteARS: 15510, TarjetaToken: "tok-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if recibido["card_token_id"] != "tok-1" || recibido["status"] != "authorized" {
+		t.Fatalf("pedido con tarjeta: %v", recibido)
+	}
+
 	_, err = Nuevo("otro", srv.URL).CrearSuscripcion(context.Background(), PedidoSuscripcion{})
 	var e *Error
 	if !errors.As(err, &e) || e.Estado != 401 || e.Mensaje != "invalid access token" {

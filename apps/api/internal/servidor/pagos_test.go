@@ -31,6 +31,12 @@ func (m *mpFalso) CrearSuscripcion(_ context.Context, p mercadopago.PedidoSuscri
 	s := &mercadopago.Suscripcion{ID: "pre-1", Estado: mercadopago.Pendiente, URLPago: "https://mp.test/checkout?preapproval_id=pre-1", ReferenciaExterna: p.Referencia}
 	s.AutoRecurring.Importe = p.ImporteARS
 	m.subs = map[string]*mercadopago.Suscripcion{s.ID: s}
+	if p.TarjetaToken != "" {
+		m.mu.Unlock()
+		m.pagar()
+		m.mu.Lock()
+		return *m.subs[s.ID], nil
+	}
 	return *s, nil
 }
 
@@ -177,5 +183,22 @@ func TestSuscripcionConEmailDeMercadoPago(t *testing.T) {
 	}
 	if mp.pedido.Email != "test_user_1@testuser.com" {
 		t.Fatalf("email del pagador: %q", mp.pedido.Email)
+	}
+}
+
+// Con tarjeta (formulario de Mercado Pago en la web): queda Pro al toque y se cobra solo cada mes.
+func TestSuscripcionConTarjeta(t *testing.T) {
+	mp := &mpFalso{}
+	e, _ := entornoPagos(t, mp, "secreto")
+	res, j := e.pedir(t, "POST", "/pagos/suscripcion", `{"tarjetaToken": "tok-123"}`)
+	est, _ := j["estado"].(map[string]any)
+	if res.StatusCode != 200 || j["url"] != nil || est["plan"] != "pro" {
+		t.Fatalf("suscribirse con tarjeta: %d %v", res.StatusCode, j)
+	}
+	if mp.pedido.TarjetaToken != "tok-123" {
+		t.Fatalf("la ficha no llegó a Mercado Pago: %+v", mp.pedido)
+	}
+	if res, j := e.pedir(t, "GET", "/pagos", ""); res.StatusCode != 200 || j["plan"] != "pro" {
+		t.Fatalf("estado después: %d %v", res.StatusCode, j)
 	}
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Facti } from '@/components/Facti';
 import { Icon } from '@/components/Icon';
+import { conTarjeta, TarjetaMercadoPago } from './TarjetaMercadoPago';
 import { Uso } from '@/components/UsoPlan';
 import { cancelarPro, sincronizarPagos, suscribirsePro, type EstadoPagos, type Plan, type Suscripcion } from '@/lib/api';
 import type { Medio } from '@/lib/billetera';
@@ -60,6 +61,20 @@ export function PagosReales({ inicial, uso, titular, email, volvio }: { inicial:
   const [aviso, setAviso] = useState<{ tono: 'exito' | 'aviso' | 'error'; texto: string } | null>(null);
   const sincronizado = useRef(false);
 
+  // Si vuelve del checkout con "Atrás", el navegador muestra la página congelada (caché bfcache) con
+  // el botón en "Te llevamos a Mercado Pago…": se reactiva y se pregunta cómo quedó la suscripción.
+  useEffect(() => {
+    const alVolver = (ev: PageTransitionEvent) => {
+      if (!ev.persisted) return;
+      setYendo(false);
+      void sincronizarPagos().then((r) => {
+        if (r.ok) setE(r.dato);
+      });
+    };
+    window.addEventListener('pageshow', alVolver);
+    return () => window.removeEventListener('pageshow', alVolver);
+  }, []);
+
   // Al volver del checkout, se le pregunta a Mercado Pago cómo quedó.
   useEffect(() => {
     if (!volvio || sincronizado.current) return;
@@ -100,7 +115,22 @@ export function PagosReales({ inicial, uso, titular, email, volvio }: { inicial:
       setAviso({ tono: 'error', texto: r.mensaje });
       return;
     }
-    window.location.href = r.dato.url;
+    if (r.dato.url) window.location.href = r.dato.url;
+    else setYendo(false);
+  }
+
+  /** Con la ficha de la tarjeta (formulario de Mercado Pago): devuelve el error a mostrar, o null. */
+  async function pagarConTarjeta(token: string): Promise<string | null> {
+    setAviso(null);
+    const r = await suscribirsePro(undefined, token);
+    if (!r.ok) return r.mensaje;
+    if (r.dato.estado) setE(r.dato.estado);
+    setAviso(
+      r.dato.estado?.plan === 'pro'
+        ? { tono: 'exito', texto: '¡Listo! Ya tenés Facti Pro. Se cobra solo cada mes con tu tarjeta.' }
+        : { tono: 'aviso', texto: 'Mercado Pago está confirmando el pago. Puede tardar unos minutos: te avisamos acá.' },
+    );
+    return null;
   }
 
   async function darDeBaja() {
@@ -146,35 +176,15 @@ export function PagosReales({ inicial, uso, titular, email, volvio }: { inicial:
               </div>
               <IncluyePro animado={false} />
               <div className="mt-auto flex flex-col gap-2">
-                <label className="flex flex-col gap-1.5">
-                  <span className="font-semibold">Email de tu cuenta de Mercado Pago</span>
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    value={emailMp}
-                    onChange={(ev) => setEmailMp(ev.target.value)}
-                    className="h-11 rounded-input border-[1.5px] border-borde bg-white px-4 text-texto outline-none focus:border-primario"
-                  />
-                  <span className="text-texto-tenue">El de la cuenta con la que vas a pagar.</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={pasarAPro}
-                  disabled={yendo}
-                  className="btn-lift inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-acento px-5 font-bold text-texto shadow-[0_6px_16px_rgba(224,161,0,0.25)] disabled:opacity-70"
-                >
-                  {yendo ? (
-                    <>
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-texto/30 border-t-texto" />
-                      Te llevamos a Mercado Pago…
-                    </>
-                  ) : (
-                    <>
-                      <Icon name="estrella" size={18} />
-                      {s?.estado === 'pending' ? 'Terminar el pago en Mercado Pago' : 'Volver a Pro'}
-                    </>
-                  )}
-                </button>
+                <ElegirPago
+                  etiqueta={s?.estado === 'pending' ? 'Terminar el pago' : 'Volver a Pro'}
+                  importe={enPesosHoy}
+                  email={emailMp}
+                  setEmail={setEmailMp}
+                  yendo={yendo}
+                  irAlCheckout={pasarAPro}
+                  conFicha={pagarConTarjeta}
+                />
                 <p className="text-texto-suave">Si volvés, el primer cobro es el {fecha(diaSiguiente(e.proHasta!))}: no pagás dos veces el mismo mes.</p>
               </div>
             </>
@@ -222,38 +232,18 @@ export function PagosReales({ inicial, uso, titular, email, volvio }: { inicial:
               <div className="mt-auto flex flex-col gap-3">
                 <p className="text-texto-suave">
                   Pro sale <b className="text-texto">US${e.precioUsd} por mes</b>
-                  {enPesosHoy && e.dolar ? `: hoy son ${pesos(enPesosHoy)} (dólar BCRA del ${fecha(e.dolar.fecha)})` : ''}. Pagás en Mercado Pago con tarjeta o con tu
-                  cuenta, y das de baja cuando quieras.
+                  {enPesosHoy && e.dolar ? `: hoy son ${pesos(enPesosHoy)} (dólar BCRA del ${fecha(e.dolar.fecha)})` : ''}. Pagás con cualquier tarjeta de crédito o débito, se
+                  cobra solo cada mes y das de baja cuando quieras.
                 </p>
-                <label className="flex flex-col gap-1.5">
-                  <span className="font-semibold">Email de tu cuenta de Mercado Pago</span>
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    value={emailMp}
-                    onChange={(ev) => setEmailMp(ev.target.value)}
-                    className="h-11 rounded-input border-[1.5px] border-borde bg-white px-4 text-texto outline-none focus:border-primario"
-                  />
-                  <span className="text-texto-tenue">El de la cuenta con la que vas a pagar.</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={pasarAPro}
-                  disabled={yendo}
-                  className="btn-lift inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-acento px-5 font-bold text-texto shadow-[0_6px_16px_rgba(224,161,0,0.25)] disabled:opacity-70"
-                >
-                  {yendo ? (
-                    <>
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-texto/30 border-t-texto" />
-                      Te llevamos a Mercado Pago…
-                    </>
-                  ) : (
-                    <>
-                      <Icon name="estrella" size={18} />
-                      {s?.estado === 'pending' ? 'Terminar el pago en Mercado Pago' : `Pasar a Pro · US$${e.precioUsd}/mes`}
-                    </>
-                  )}
-                </button>
+                <ElegirPago
+                  etiqueta={s?.estado === 'pending' ? 'Terminar el pago' : `Pasar a Pro · US$${e.precioUsd}/mes`}
+                  importe={enPesosHoy}
+                  email={emailMp}
+                  setEmail={setEmailMp}
+                  yendo={yendo}
+                  irAlCheckout={pasarAPro}
+                  conFicha={pagarConTarjeta}
+                />
               </div>
             </>
           )}
@@ -279,7 +269,7 @@ export function PagosReales({ inicial, uso, titular, email, volvio }: { inicial:
                 <Facti pose="senalando" size={84} animated />
               </span>
               <p className="text-texto-suave">
-                Cuando pasás a Pro elegís en Mercado Pago con qué pagar: tarjeta de crédito, débito o dinero en tu cuenta. Facti nunca ve ni guarda los datos de tu tarjeta.
+                Pagás con cualquier tarjeta de crédito o débito, o con tu cuenta de Mercado Pago. Se cobra solo cada mes. Los datos de la tarjeta van directo a Mercado Pago: Facti nunca los ve ni los guarda.
               </p>
             </div>
           )}
@@ -342,6 +332,90 @@ export function PagosReales({ inicial, uso, titular, email, volvio }: { inicial:
           </>
         )}
       </section>
+    </div>
+  );
+}
+
+/**
+ * Cómo pagar Pro: con tarjeta ahí mismo (formulario de Mercado Pago, sin cuenta de Mercado Pago) o, si
+ * prefiere, con su cuenta de Mercado Pago en el checkout. Se abre dentro de la tarjeta, sin ventanas.
+ */
+function ElegirPago({
+  etiqueta,
+  importe,
+  email,
+  setEmail,
+  yendo,
+  irAlCheckout,
+  conFicha,
+}: {
+  etiqueta: string;
+  importe: number | null;
+  email: string;
+  setEmail: (v: string) => void;
+  yendo: boolean;
+  irAlCheckout: () => void;
+  conFicha: (token: string) => Promise<string | null>;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [conCuenta, setConCuenta] = useState(!conTarjeta);
+  const botonPro =
+    'btn-lift inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-acento px-5 font-bold text-texto shadow-[0_6px_16px_rgba(224,161,0,0.25)] disabled:opacity-70';
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Desplegable abierto={!abierto}>
+        <button type="button" onClick={() => setAbierto(true)} className={`${botonPro} w-full`}>
+          <Icon name="estrella" size={18} />
+          {etiqueta}
+        </button>
+      </Desplegable>
+      <Desplegable abierto={abierto}>
+        <div className="flex flex-col gap-4">
+          {!conCuenta && importe ? (
+            <>
+              <strong>Pagá con tu tarjeta</strong>
+              <TarjetaMercadoPago importe={importe} email={email || undefined} onFicha={conFicha} />
+            </>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-semibold">Email de tu cuenta de Mercado Pago</span>
+                <input
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(ev) => setEmail(ev.target.value)}
+                  className="h-11 rounded-input border-[1.5px] border-borde bg-white px-4 text-texto outline-none focus:border-primario"
+                />
+                <span className="text-texto-tenue">El de la cuenta con la que vas a pagar.</span>
+              </label>
+              <button type="button" onClick={irAlCheckout} disabled={yendo} className={botonPro}>
+                {yendo ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-texto/30 border-t-texto" />
+                    Te llevamos a Mercado Pago…
+                  </>
+                ) : (
+                  <>
+                    Ir a Mercado Pago <Icon name="link-externo" size={18} />
+                  </>
+                )}
+              </button>
+            </>
+          )}
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {conTarjeta && (
+              <button type="button" onClick={() => setConCuenta((v) => !v)} className="text-left font-semibold text-primario-oscuro underline-offset-2 hover:underline">
+                {conCuenta ? 'Mejor pago con tarjeta' : 'Prefiero pagar con mi cuenta de Mercado Pago'}
+              </button>
+            )}
+            <button type="button" onClick={() => setAbierto(false)} className="font-semibold text-texto-suave underline-offset-2 hover:underline">
+              Cancelar
+            </button>
+          </div>
+        </div>
+      </Desplegable>
     </div>
   );
 }

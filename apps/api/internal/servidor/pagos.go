@@ -93,6 +93,8 @@ func (s *Servidor) suscribirse(w http.ResponseWriter, r *http.Request) error {
 	// coincide con el de la suscripción, y no siempre es el de Facti (por ejemplo, si entró con Google).
 	var body struct {
 		EmailMercadoPago string `json:"emailMercadoPago"`
+		// Ficha de la tarjeta del formulario de Mercado Pago (pago con tarjeta, sin cuenta de Mercado Pago).
+		TarjetaToken string `json:"tarjetaToken"`
 	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&body)
 	emailPago := strings.TrimSpace(body.EmailMercadoPago)
@@ -120,12 +122,13 @@ func (s *Servidor) suscribirse(w http.ResponseWriter, r *http.Request) error {
 	// Se redondea al peso para arriba: Mercado Pago cobra en pesos.
 	importe := math.Ceil(s.precioProUSD * dol.Valor)
 	sus, err := s.mp.CrearSuscripcion(r.Context(), mercadopago.PedidoSuscripcion{
-		Email:      emailPago,
-		Motivo:     "Facti Pro",
-		Referencia: "cuenta:" + strconv.FormatInt(c.ID, 10),
-		ImporteARS: importe,
-		VolverA:    strings.TrimRight(s.webURL, "/") + "/app/cuenta?mp=vuelta",
-		Inicio:     inicio,
+		Email:        emailPago,
+		Motivo:       "Facti Pro",
+		Referencia:   "cuenta:" + strconv.FormatInt(c.ID, 10),
+		ImporteARS:   importe,
+		VolverA:      strings.TrimRight(s.webURL, "/") + "/app/cuenta?mp=vuelta",
+		Inicio:       inicio,
+		TarjetaToken: strings.TrimSpace(body.TarjetaToken),
 	})
 	if err != nil {
 		return errorMercadoPago(err)
@@ -134,6 +137,18 @@ func (s *Servidor) suscribirse(w http.ResponseWriter, r *http.Request) error {
 		MPID: sus.ID, Estado: datos.SuscripcionPendiente, Importe: importe, PrecioUSD: s.precioProUSD, Cotizacion: dol.Valor,
 	}); err != nil {
 		return &BaseDatosError{Mensaje: err.Error()}
+	}
+	// Con tarjeta queda autorizada al toque: se trae el estado (plan, medio de pago, cobros) y listo.
+	if body.TarjetaToken != "" {
+		if c, err = s.sincronizar(r.Context(), d, c.ID); err != nil {
+			return err
+		}
+		e, err := s.armarEstadoPagos(r.Context(), d, c)
+		if err != nil {
+			return err
+		}
+		responderJSON(w, http.StatusOK, map[string]any{"importe": importe, "estado": e})
+		return nil
 	}
 	responderJSON(w, http.StatusOK, map[string]any{"url": sus.URLPago, "importe": importe})
 	return nil

@@ -26,15 +26,19 @@ const origen = (url) => {
 const api = origen(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000');
 const supabase = origen(process.env.NEXT_PUBLIC_SUPABASE_URL);
 const conexiones = ["'self'", api, supabase, supabase && supabase.replace(/^https:/, 'wss:')].filter(Boolean).join(' ');
+// Formulario de tarjeta de Mercado Pago (Card Payment Brick): su SDK, sus campos seguros (iframes) y
+// la prevención de fraude cargan desde estos dominios.
+const mercadoPago = 'https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com https://*.mercadolivre.com';
 const csp = [
   "default-src 'self'",
   // Next.js necesita scripts en línea para hidratar la página; en desarrollo, también eval.
-  `script-src 'self' 'unsafe-inline'${desarrollo ? " 'unsafe-eval'" : ''}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
+  `script-src 'self' 'unsafe-inline'${desarrollo ? " 'unsafe-eval'" : ''} ${mercadoPago}`,
+  `style-src 'self' 'unsafe-inline' ${mercadoPago}`,
+  `img-src 'self' data: blob: ${mercadoPago}`,
+  `font-src 'self' data: ${mercadoPago}`,
   "media-src 'self' blob:",
-  `connect-src ${conexiones}${desarrollo ? ' ws: http://localhost:*' : ''}`,
+  `connect-src ${conexiones} ${mercadoPago}${desarrollo ? ' ws: http://localhost:*' : ''}`,
+  `frame-src ${mercadoPago}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
