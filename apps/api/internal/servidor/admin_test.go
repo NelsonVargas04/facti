@@ -42,6 +42,24 @@ func TestReporteAdmin(t *testing.T) {
 	if v := j["environments"].(map[string]any)["staging"].(map[string]any)["version"]; v != "abc1234" {
 		t.Errorf("version = %v", v)
 	}
+	us := j["users"].(map[string]any)
+	if us["total"] != float64(1) || us["newThisMonth"] != float64(1) {
+		t.Errorf("users = %v", us)
+	}
+	if rec := us["recent"].([]any); len(rec) != 1 {
+		t.Errorf("recent = %v, esperaba 1 usuario", rec)
+	}
+	act := us["active"].([]any)
+	if len(act) != 1 || act[0].(map[string]any)["activity30d"] != float64(1) || act[0].(map[string]any)["lastActiveAt"] == "" {
+		t.Errorf("active = %v, esperaba 1 usuario con 1 comprobante", act)
+	}
+	for _, u := range append(us["recent"].([]any), act...) {
+		for k := range u.(map[string]any) {
+			if k == "cuit" || k == "domicilio" {
+				t.Errorf("el reporte no debe incluir %q", k)
+			}
+		}
+	}
 	esperado := map[string]float64{"Cuentas": 1, "Con CUIT cargado": 1, "Pro": 0, "Comprobantes del mes": 1, "Comprobantes (30 días)": 1}
 	for _, m := range j["metrics"].([]any) {
 		m := m.(map[string]any)

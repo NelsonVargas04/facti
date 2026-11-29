@@ -7,11 +7,13 @@ import (
 	"time"
 
 	"facti/api/internal/arca"
+	"facti/api/internal/datos"
 )
 
 // GET /api/admin/report: métricas globales para el portal de administración (admin-portal).
 // Sin sesión de usuario: se protege con "Authorization: Bearer <ADMIN_REPORT_TOKEN>".
-// Solo devuelve conteos e importes agregados, nunca datos de las cuentas.
+// Devuelve conteos e importes agregados y, para el dueño, email, nombre y plan de los últimos usuarios
+// y de los más activos (hasta 10 por lista). Nunca CUIT, domicilio ni datos fiscales.
 func (s *Servidor) reporteAdmin(w http.ResponseWriter, r *http.Request) error {
 	if s.adminToken == "" {
 		return &ConfiguracionError{Mensaje: "Falta ADMIN_REPORT_TOKEN para el reporte de administración."}
@@ -25,6 +27,10 @@ func (s *Servidor) reporteAdmin(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	m, err := d.MetricasAdmin(r.Context(), s.hoyAR().Format("2006-01-02"))
+	if err != nil {
+		return &BaseDatosError{Mensaje: err.Error()}
+	}
+	u, err := d.UsuariosAdmin(r.Context(), s.hoyAR().Format("2006-01-02"), 10)
 	if err != nil {
 		return &BaseDatosError{Mensaje: err.Error()}
 	}
@@ -52,6 +58,12 @@ func (s *Servidor) reporteAdmin(w http.ResponseWriter, r *http.Request) error {
 			"overdueInvoices": m.PagosRechazados,
 		},
 		"costs": []any{},
+		"users": map[string]any{
+			"total":        m.Cuentas,
+			"newThisMonth": u.NuevosMes,
+			"recent":       usuariosJSON(u.Recientes),
+			"active":       usuariosJSON(u.Activos),
+		},
 		"metrics": []map[string]any{
 			{"label": "Cuentas", "value": m.Cuentas},
 			{"label": "Con CUIT cargado", "value": m.CuentasConCuit},
@@ -61,4 +73,20 @@ func (s *Servidor) reporteAdmin(w http.ResponseWriter, r *http.Request) error {
 		},
 	})
 	return nil
+}
+
+// usuariosJSON: email, nombre y plan para que el dueño sepa quién usa Facti. Nunca CUIT ni datos fiscales.
+func usuariosJSON(us []datos.UsuarioAdmin) []map[string]any {
+	out := make([]map[string]any, 0, len(us))
+	for _, u := range us {
+		out = append(out, map[string]any{
+			"email":        u.Email,
+			"name":         u.Nombre,
+			"plan":         string(u.Plan),
+			"createdAt":    u.CreadaEn.UTC().Format(time.RFC3339),
+			"lastActiveAt": u.UltimaFactura,
+			"activity30d":  u.Comprobantes30d,
+		})
+	}
+	return out
 }
