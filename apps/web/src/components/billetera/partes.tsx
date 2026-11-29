@@ -19,7 +19,9 @@ export function Desplegable({ abierto, children }: { abierto: boolean; children:
           animate={{ height: 'auto', opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
           transition={{ duration: 0.28, ease: SALIDA }}
-          className="overflow-hidden"
+          // overflow-hidden para la animación de alto; el margen interno (compensado con margen negativo)
+          // deja lugar a los bordes, sombras y el "levantarse" de los botones, que si no se cortan.
+          className="-m-2 overflow-hidden p-2"
         >
           {children}
         </motion.div>
