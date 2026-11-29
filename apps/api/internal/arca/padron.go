@@ -113,7 +113,7 @@ func InterpretarPersona(cuit string, p *Persona) DatosPadron {
 	if m := p.DatosMonotributo; m != nil {
 		d.Condicion = Monotributo
 		if m.Categoria != nil {
-			d.CategoriaMonotributo = strings.TrimSpace(m.Categoria.Descripcion)
+			d.CategoriaMonotributo = LetraCategoria(m.Categoria.Descripcion)
 		}
 		actividades = append(actividades, m.Actividades...)
 	}
@@ -147,4 +147,17 @@ func unir(sep string, partes ...string) string {
 		}
 	}
 	return strings.Join(out, sep)
+}
+
+// LetraCategoria: ARCA describe la categoría como "C LOCACIONES DE SERVICIOS"; Facti guarda solo la
+// letra (A a K), que es lo que se compara con la escala de topes.
+func LetraCategoria(descripcion string) string {
+	d := strings.ToUpper(strings.TrimSpace(descripcion))
+	if d == "" {
+		return ""
+	}
+	if l := d[0]; l >= 'A' && l <= 'K' && (len(d) == 1 || d[1] == ' ') {
+		return string(l)
+	}
+	return d
 }

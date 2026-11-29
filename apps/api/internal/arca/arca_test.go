@@ -266,7 +266,7 @@ func TestInterpretarPersona(t *testing.T) {
 			`<domicilioFiscal><direccion>AV SIEMPRE VIVA 742</direccion><localidad>CABA</localidad><descripcionProvincia>CIUDAD AUTONOMA BUENOS AIRES</descripcionProvincia></domicilioFiscal></datosGenerales>`+
 			`<datosMonotributo><categoriaMonotributo><descripcionCategoria>C LOCACIONES DE SERVICIO</descripcionCategoria></categoriaMonotributo>`+
 			`<actividadMonotributista><descripcionActividad>SERVICIOS DE DISEÑO</descripcionActividad></actividadMonotributista></datosMonotributo>`))
-	if d.Condicion != Monotributo || d.Nombre != "FERNANDEZ LUCIA" || d.CategoriaMonotributo != "C LOCACIONES DE SERVICIO" {
+	if d.Condicion != Monotributo || d.Nombre != "FERNANDEZ LUCIA" || d.CategoriaMonotributo != "C" {
 		t.Errorf("monotributista mal interpretado: %+v", d)
 	}
 	if d.Domicilio != "AV SIEMPRE VIVA 742, CABA, CIUDAD AUTONOMA BUENOS AIRES" || len(d.Actividades) != 1 {
@@ -332,5 +332,13 @@ func TestTicketsEnAlmacenCompartido(t *testing.T) {
 	}
 	if logins != 1 {
 		t.Errorf("tiene que pedir un solo ticket al WSAA, pidió %d", logins)
+	}
+}
+
+func TestLetraCategoria(t *testing.T) {
+	for in, want := range map[string]string{"C LOCACIONES DE SERVICIOS": "C", " k venta de cosas muebles": "K", "A": "A", "": "", "SOCIAL": "SOCIAL"} {
+		if got := LetraCategoria(in); got != want {
+			t.Errorf("LetraCategoria(%q) = %q, quería %q", in, got, want)
+		}
 	}
 }
