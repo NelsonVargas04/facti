@@ -96,6 +96,9 @@ type Item struct {
 	Unidad         string  `json:"unidad"`
 	PrecioUnitario float64 `json:"precioUnitario"`
 	Subtotal       float64 `json:"subtotal"`
+	// Alicuota de IVA en % (21, 10.5…) en las facturas A, B y M. En la A y la M el precio es sin IVA;
+	// en la B, con IVA incluido. Nil en la C y la E.
+	Alicuota *float64 `json:"alicuota,omitempty"`
 }
 
 // Comprobante autorizado por ARCA.

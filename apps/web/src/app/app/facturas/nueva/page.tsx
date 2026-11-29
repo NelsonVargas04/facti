@@ -12,17 +12,57 @@ import { buscarPadron, crearRecurrente, emitirFactura, verComprobante, verCuenta
 import { Icon } from '@/components/Icon';
 import { borrarBorrador, cuandoSeGuardo, enLinea, guardarBorrador, leerBorrador, tieneContenido, type Borrador } from '@/lib/borrador';
 import { hoyAR, rangoMes } from '@/lib/formato';
+import { obtenerParametro } from '@facti/shared/src/parametros';
 import { paises } from '@/lib/paises';
 import { useApi } from '@/lib/useApi';
 
-type Tipo = 'C' | 'E';
+type Tipo = 'A' | 'B' | 'C' | 'E' | 'M';
 interface Item {
   id: number;
   desc: string;
   cant: string;
   unidad: string;
   precio: string;
+  /** IVA en % (A, B y M), como en ARCA. */
+  iva?: string;
 }
+
+/** Alícuotas de IVA de ARCA, de la más común a la menos. */
+const ALICUOTAS = [
+  { value: '21', label: '21%' },
+  { value: '10.5', label: '10,5%' },
+  { value: '27', label: '27%' },
+  { value: '5', label: '5%' },
+  { value: '2.5', label: '2,5%' },
+  { value: '0', label: '0%' },
+];
+const conIva = (t: Tipo) => t === 'A' || t === 'B' || t === 'M';
+/** Monotributistas (condición 6, 13, 16) y responsables inscriptos (1) reciben A; el resto, B. */
+const recibeA = (c: Condicion) => c === 'responsable_inscripto' || c === 'monotributo';
+
+/**
+ * Neto, IVA por alícuota y total, igual que la API: en la A y la M el precio es sin IVA; en la B, con IVA
+ * incluido y el IVA se separa (base = total / (1 + alícuota)).
+ */
+function calcularIva(tipo: Tipo, items: Item[]) {
+  const por = new Map<number, number>();
+  for (const it of items) {
+    const a = Number(it.iva ?? '21');
+    por.set(a, (por.get(a) ?? 0) + Math.round(parseNum(it.cant) * parseNum(it.precio) * 100) / 100);
+  }
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const detalle = [...por.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([a, importe]) => {
+      const base = tipo === 'B' ? r2(importe / (1 + a / 100)) : r2(importe);
+      const iva = tipo === 'B' ? r2(importe - base) : r2((base * a) / 100);
+      return { alicuota: a, base, iva };
+    });
+  const neto = r2(detalle.reduce((s, d) => s + d.base, 0));
+  const iva = r2(detalle.reduce((s, d) => s + d.iva, 0));
+  return { neto, iva, total: r2(neto + iva), detalle };
+}
+const pct = (a: number) => `${String(a).replace('.', ',')}%`;
 
 /** Interpreta un monto en formato argentino ("70.000,50", "$70.000") como número. */
 function parseNum(s: string): number {
@@ -61,10 +101,12 @@ const COND_LABEL: Record<PadronDatos['condicion'], string> = {
 const TIPOS: { id: Tipo | 'A' | 'B' | 'M'; letra: string; nombre: string; hab: boolean; nota: string; detalle: string }[] = [
   { id: 'C', letra: 'C', nombre: 'Factura C', hab: true, nota: 'Monotributo · sin IVA', detalle: 'Para monotributistas y exentos. No discrimina IVA.' },
   { id: 'E', letra: 'E', nombre: 'Factura E', hab: true, nota: 'Exportación de servicios', detalle: 'Exportación de servicios. Moneda extranjera, IVA exento, sin período desde/hasta.' },
-  { id: 'A', letra: 'A', nombre: 'Factura A', hab: false, nota: 'Resp. inscripto · discrimina IVA', detalle: 'Disponible en la fase de responsable inscripto. Discrimina IVA por alícuota.' },
-  { id: 'B', letra: 'B', nombre: 'Factura B', hab: false, nota: 'Resp. inscripto · IVA incluido', detalle: 'Disponible en la fase de responsable inscripto. IVA incluido en el precio.' },
-  { id: 'M', letra: 'M', nombre: 'Factura M', hab: false, nota: 'Resp. inscripto observado', detalle: 'Disponible en la fase de responsable inscripto. Como la A, con retención.' },
+  { id: 'A', letra: 'A', nombre: 'Factura A', hab: true, nota: 'Discrimina el IVA', detalle: 'Discrimina el IVA por alícuota: neto + IVA + total.' },
+  { id: 'B', letra: 'B', nombre: 'Factura B', hab: true, nota: 'IVA incluido', detalle: 'El precio lleva el IVA incluido.' },
+  { id: 'M', letra: 'M', nombre: 'Factura M', hab: true, nota: 'Si ARCA te dio la M', detalle: 'Como la A, para inscriptos que ARCA marcó con la letra M.' },
 ];
+/** Lo que emite cada uno, según su condición en ARCA. */
+const TIPOS_DE = { inscripto: ['A', 'B', 'M', 'E'], otro: ['C', 'E'] } as const;
 const DOCS = [
   { id: 80, label: 'CUIT' },
   { id: 86, label: 'CUIL' },
@@ -149,7 +191,7 @@ function borradorDeComprobante(c: Comprobante): Partial<Borrador> {
   const conPadron = !esE && r.docTipo !== 99 && !!r.nombre;
   return {
     repiteDe: c.numeroInterno,
-    tipo: esE ? 'E' : 'C',
+    tipo: esE ? 'E' : (['A', 'B', 'C', 'M'].includes(c.sigla) ? (c.sigla as Tipo) : 'C'),
     incluyeServicio: c.concepto !== 1,
     docTipo: esE ? 80 : r.docTipo,
     cuit: esE || r.docTipo === 99 ? '' : r.docNro,
@@ -163,6 +205,7 @@ function borradorDeComprobante(c: Comprobante): Partial<Borrador> {
       cant: String(it.cantidad).replace('.', ','),
       unidad: it.unidad || 'unidades',
       precio: fmtNum(it.precioUnitario),
+      iva: it.alicuota !== undefined ? String(it.alicuota) : undefined,
     })),
   };
 }
@@ -172,14 +215,21 @@ function borradorDePlantilla(pl: NuevaFacturaReq): Partial<Borrador> {
   const r = pl.receptor;
   const cond = condicionDe(r.condicion, r.condicionIvaReceptorId);
   return {
-    tipo: 'C',
+    tipo: pl.letra ?? 'C',
     incluyeServicio: pl.concepto !== 1,
     docTipo: r.docTipo,
     cuit: r.docTipo === 99 ? '' : r.docNro,
     padron: r.docTipo !== 99 && r.nombre ? { cuit: r.docNro, nombre: r.nombre, tipoPersona: '', condicion: cond, domicilio: r.domicilio || undefined, actividades: [] } : null,
     email: r.email ?? '',
     condicionVenta: pl.condicionVenta || 'Transferencia bancaria',
-    items: pl.items.map((it, i) => ({ id: i + 1, desc: it.descripcion, cant: String(it.cantidad).replace('.', ','), unidad: it.unidad || 'unidades', precio: fmtNum(it.precioUnitario) })),
+    items: pl.items.map((it, i) => ({
+      id: i + 1,
+      desc: it.descripcion,
+      cant: String(it.cantidad).replace('.', ','),
+      unidad: it.unidad || 'unidades',
+      precio: fmtNum(it.precioUnitario),
+      iva: it.alicuota !== undefined ? String(it.alicuota) : undefined,
+    })),
   };
 }
 
@@ -361,16 +411,35 @@ function FormularioFactura() {
     if (repetirId || recurrenteParam) router.replace('/app/facturas/nueva');
   }
 
-  const total = useMemo(() => items.reduce((acc, it) => acc + parseNum(it.cant) * parseNum(it.precio), 0), [items]);
+  const inscripto = cuenta.dato?.cuenta.condicion === 'responsable_inscripto';
+  const tiposPosibles: readonly string[] = inscripto ? TIPOS_DE.inscripto : TIPOS_DE.otro;
+  const iva = useMemo(() => (conIva(tipo) ? calcularIva(tipo, items) : null), [tipo, items]);
+  const total = useMemo(() => iva?.total ?? items.reduce((acc, it) => acc + parseNum(it.cant) * parseNum(it.precio), 0), [iva, items]);
   const conServicio = incluyeServicio;
   const esE = tipo === 'E';
   const esCF = docTipo === 99;
+  // Condición del cliente: la del padrón, o consumidor final.
+  const condCliente: Condicion = esCF || !padron ? 'consumidor_final' : padron.condicion;
+  // Ley 27.618: Factura A a un monotributista lleva la leyenda.
+  const conLeyenda = tipo === 'A' && condCliente === 'monotributo';
+
+  // Si la condición de la cuenta no admite el tipo elegido (por ejemplo, un borrador viejo), va el que corresponde.
+  useEffect(() => {
+    if (!cuenta.dato || tiposPosibles.includes(tipo)) return;
+    setTipo(inscripto ? 'B' : 'C');
+  }, [cuenta.dato, inscripto, tiposPosibles, tipo]);
+  // Como en ARCA, la letra la decide el cliente: A a inscriptos y monotributistas, B al resto (la M se elige a mano).
+  // Solo cuando cambia el cliente: si después elige otra letra a mano, se respeta (y al emitir se valida).
+  useEffect(() => {
+    if (!inscripto) return;
+    setTipo((t) => (t === 'E' || t === 'M' ? t : recibeA(condCliente) ? 'A' : 'B'));
+  }, [inscripto, condCliente]);
   const simboloMoneda = esE ? monedaExt : '$';
 
   function actualizar(id: number, campo: keyof Item, valor: string) {
     setItems((xs) => xs.map((it) => (it.id === id ? { ...it, [campo]: valor } : it)));
   }
-  const agregar = () => setItems((xs) => [...xs, { id: proximoId++, desc: '', cant: '1', unidad: 'unidades', precio: '' }]);
+  const agregar = () => setItems((xs) => [...xs, { id: proximoId++, desc: '', cant: '1', unidad: 'unidades', precio: '', iva: xs.at(-1)?.iva }]);
   const quitar = (id: number) => setItems((xs) => (xs.length > 1 ? xs.filter((it) => it.id !== id) : xs));
 
   async function buscar() {
@@ -404,6 +473,16 @@ function FormularioFactura() {
       setEmitirMsg({ ok: false, estado: 400, mensaje: 'Completá la descripción y el precio de cada ítem.' });
       return;
     }
+    if ((tipo === 'A' || tipo === 'M') && !recibeA(condCliente)) {
+      setEmitirMsg({ ok: false, estado: 400, mensaje: `La Factura ${tipo} es para clientes responsables inscriptos o monotributistas. Buscá el CUIT del cliente en ARCA o hacé una Factura B.` });
+      return;
+    }
+    // RG 5700: desde este monto hay que identificar al consumidor final.
+    const tope = obtenerParametro('consumidor_final.monto_identificacion');
+    if (esCF && total >= tope) {
+      setEmitirMsg({ ok: false, estado: 400, mensaje: `Desde ${fmt(tope)} ARCA pide identificar al consumidor final: cargá su DNI o CUIT.` });
+      return;
+    }
     setEmitiendo(true);
     const receptor = esCF
       ? { docTipo: 99, docNro: '0', condicionIvaReceptorId: 5, nombre: 'Consumidor final', condicion: 'consumidor_final', email }
@@ -422,7 +501,14 @@ function FormularioFactura() {
       receptor,
       concepto: (incluyeServicio ? 2 : 1) as 1 | 2,
       condicionVenta,
-      items: items.map((it) => ({ descripcion: it.desc, cantidad: parseNum(it.cant), unidad: it.unidad, precioUnitario: parseNum(it.precio) })),
+      letra: tipo as 'A' | 'B' | 'C' | 'M',
+      items: items.map((it) => ({
+        descripcion: it.desc,
+        cantidad: parseNum(it.cant),
+        unidad: it.unidad,
+        precioUnitario: parseNum(it.precio),
+        ...(conIva(tipo) ? { alicuota: Number(it.iva ?? '21') } : {}),
+      })),
     };
     const res = await emitirFactura({
       ...plantilla,
@@ -462,7 +548,7 @@ function FormularioFactura() {
         </div>
         <span className="inline-flex items-center gap-2.5 rounded-input bg-primario-suave px-4 py-2.5 font-bold text-primario-oscuro">
           <span className="rounded-lg bg-primario px-2.5 py-0.5 text-white">{tipo}</span>
-          {esE ? 'Factura E · Exportación' : `Factura C · Punto de venta ${puntoVenta}`}
+          {esE ? 'Factura E · Exportación' : `Factura ${tipo} · Punto de venta ${puntoVenta}`}
         </span>
       </div>
 
@@ -497,10 +583,14 @@ function FormularioFactura() {
           <section className="flex flex-col gap-4 rounded-tarjeta bg-superficie p-7 shadow-tarjeta">
             <div>
               <h2 className="text-[20px] font-bold">Tipo de comprobante</h2>
-              <p className="hidden text-base text-texto-suave sm:block">Según tu condición (monotributo) podés emitir C y E. Cada tipo pide solo los datos que le corresponden.</p>
+              <p className="hidden text-base text-texto-suave sm:block">
+                {inscripto
+                  ? 'Como responsable inscripto emitís A, B y M. La letra la elegimos según tu cliente, como ARCA.'
+                  : 'Según tu condición (monotributo) emitís C y E. Cada tipo pide solo los datos que le corresponden.'}
+              </p>
             </div>
             <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
-              {TIPOS.filter((t) => t.hab).map((t) => {
+              {tiposPosibles.map((id) => TIPOS.find((t) => t.id === id)!).map((t) => {
                 const on = t.id === tipo;
                 return (
                   <button
@@ -522,15 +612,10 @@ function FormularioFactura() {
                 );
               })}
             </div>
-            {TIPOS.some((t) => !t.hab) && (
-              <div className="flex flex-wrap items-center gap-2 text-texto-tenue">
-                <span>Próximamente:</span>
-                {TIPOS.filter((t) => !t.hab).map((t) => (
-                  <span key={t.id} title={t.detalle} className="inline-flex h-8 items-center rounded-full bg-fondo px-3 font-semibold text-texto-suave">
-                    {t.nombre}
-                  </span>
-                ))}
-              </div>
+            {conLeyenda && (
+              <p className="rounded-[14px] bg-fondo px-4 py-3 text-texto-suave">
+                Tu cliente es monotributista: la Factura A lleva la leyenda de la Ley 27.618 y el pago va a la CBU de tu cuenta.
+              </p>
             )}
           </section>
 
@@ -578,7 +663,7 @@ function FormularioFactura() {
                   <p className="hidden rounded-[18px] bg-fondo px-5 py-4 text-base text-texto-suave sm:block">Escribí el CUIT y tocá <strong>Buscar en ARCA</strong> para traer los datos del cliente y su condición frente al IVA.</p>
                 )}
 
-                <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+                <div className="grid items-end gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
                   <label className={labelCls}>Email para enviarle la factura<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} placeholder="cliente@ejemplo.com" /></label>
                   <label className={labelCls}>Condición de venta<Select ariaLabel="Condición de venta" value={condicionVenta} onChange={setCondicionVenta} options={CONDICIONES_VENTA} /></label>
                 </div>
@@ -589,10 +674,10 @@ function FormularioFactura() {
                 <div className="flex items-start gap-2 rounded-[14px] bg-aviso-suave px-4 py-3 text-base font-semibold text-aviso-texto">
                   <Tilde color="#6B4600" />El cliente del exterior no está en el padrón de ARCA: cargá sus datos a mano.
                 </div>
-                <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-                  <label className={labelCls}>Nombre / Razón social del exterior<input type="text" value={nombreExt} onChange={(e) => setNombreExt(e.target.value)} className={inputCls} placeholder="Acme Corp." /></label>
+                <div className="grid items-end gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+                  <label className={labelCls}>Nombre o razón social<input type="text" value={nombreExt} onChange={(e) => setNombreExt(e.target.value)} className={inputCls} placeholder="Acme Corp." /></label>
                   <label className={labelCls}>País de destino<Select ariaLabel="País de destino" value={pais} onChange={setPais} options={paises().map((p) => p.nombre)} /></label>
-                  <label className={labelCls}>ID impositivo del exterior<input type="text" value={idImpositivo} onChange={(e) => setIdImpositivo(e.target.value)} className={inputCls} placeholder="Tax ID / VAT / EIN" /></label>
+                  <label className={labelCls}>ID impositivo<input type="text" value={idImpositivo} onChange={(e) => setIdImpositivo(e.target.value)} className={inputCls} placeholder="Tax ID / VAT / EIN" /></label>
                   <label className={labelCls}>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} placeholder="cliente@ejemplo.com" /></label>
                 </div>
               </>
@@ -680,10 +765,18 @@ function FormularioFactura() {
                         <Select ariaLabel="Unidad de medida" value={it.unidad} onChange={(v) => actualizar(it.id, 'unidad', v)} options={UNIDADES} />
                       </div>
                     </div>
-                    <label className="flex flex-col gap-1.5 font-semibold">
-                      Precio unitario
-                      <input type="text" inputMode="decimal" value={it.precio} onChange={(e) => actualizar(it.id, 'precio', e.target.value)} onBlur={(e) => actualizar(it.id, 'precio', e.target.value.trim() ? fmtNum(parseNum(e.target.value)) : '')} className={inputCls} placeholder="0,00" />
-                    </label>
+                    <div className={conIva(tipo) ? 'grid grid-cols-[minmax(0,1fr)_110px] gap-3' : ''}>
+                      <label className="flex min-w-0 flex-col gap-1.5 font-semibold">
+                        {tipo === 'B' ? 'Precio con IVA' : conIva(tipo) ? 'Precio sin IVA' : 'Precio unitario'}
+                        <input type="text" inputMode="decimal" value={it.precio} onChange={(e) => actualizar(it.id, 'precio', e.target.value)} onBlur={(e) => actualizar(it.id, 'precio', e.target.value.trim() ? fmtNum(parseNum(e.target.value)) : '')} className={inputCls} placeholder="0,00" />
+                      </label>
+                      {conIva(tipo) && (
+                        <div className="flex min-w-0 flex-col gap-1.5 font-semibold">
+                          IVA
+                          <Select ariaLabel="Alícuota de IVA" value={it.iva ?? '21'} onChange={(v) => actualizar(it.id, 'iva', v)} options={ALICUOTAS} />
+                        </div>
+                      )}
+                    </div>
                     <div className="flex items-center justify-between border-t border-dashed border-borde pt-3">
                       <span className="text-texto-suave">Subtotal</span>
                       <span className="font-bold tabular-nums">{fmt(parseNum(it.cant) * parseNum(it.precio), simboloMoneda)}</span>
@@ -698,7 +791,8 @@ function FormularioFactura() {
                       <th className="px-1 pb-1">Descripción</th>
                       <th className="w-[80px] px-1 pb-1">Cant.</th>
                       <th className="w-[130px] px-1 pb-1">U. medida</th>
-                      <th className="w-[140px] px-1 pb-1">Precio unit.</th>
+                      <th className="w-[140px] px-1 pb-1">{tipo === 'B' ? 'Precio c/IVA' : conIva(tipo) ? 'Precio s/IVA' : 'Precio unit.'}</th>
+                      {conIva(tipo) && <th className="w-[100px] px-1 pb-1">IVA</th>}
                       <th className="w-[130px] px-1 pb-1 text-right">Subtotal</th>
                       <th className="w-[40px] px-1 pb-1" />
                     </tr>
@@ -710,6 +804,9 @@ function FormularioFactura() {
                         <td className="pr-2"><input aria-label="Cantidad" type="text" value={it.cant} onChange={(e) => actualizar(it.id, 'cant', e.target.value)} className={inputCls} /></td>
                         <td className="pr-2"><Select ariaLabel="Unidad de medida" value={it.unidad} onChange={(v) => actualizar(it.id, 'unidad', v)} options={UNIDADES} /></td>
                         <td className="pr-2"><input aria-label="Precio unitario" type="text" inputMode="decimal" value={it.precio} onChange={(e) => actualizar(it.id, 'precio', e.target.value)} onBlur={(e) => actualizar(it.id, 'precio', e.target.value.trim() ? fmtNum(parseNum(e.target.value)) : '')} className={inputCls} placeholder="0,00" /></td>
+                        {conIva(tipo) && (
+                          <td className="pr-2"><Select ariaLabel="Alícuota de IVA" value={it.iva ?? '21'} onChange={(v) => actualizar(it.id, 'iva', v)} options={ALICUOTAS} /></td>
+                        )}
                         <td className="whitespace-nowrap px-1 text-right align-middle font-bold">{fmt(parseNum(it.cant) * parseNum(it.precio), simboloMoneda)}</td>
                         <td className="text-center align-middle">
                           <button type="button" onClick={() => quitar(it.id)} aria-label="Quitar ítem" disabled={items.length === 1} className="rounded-lg p-2 text-texto-tenue transition-colors hover:bg-fondo hover:text-[#D9466F] disabled:opacity-30">
@@ -734,8 +831,27 @@ function FormularioFactura() {
         <aside className="flex min-w-0 flex-1 basis-[320px] flex-col gap-[18px]">
           <div className="flex flex-col gap-3.5 rounded-tarjeta bg-superficie p-7 shadow-tarjeta">
             <h2 className="text-[20px] font-bold">Resumen</h2>
-            <div className="flex justify-between text-texto-suave"><span>Subtotal</span><span>{fmt(total, simboloMoneda)}</span></div>
-            <div className="flex justify-between text-texto-suave"><span>IVA</span><span>{esE ? 'Exento (exportación)' : 'No corresponde'}</span></div>
+            {iva && tipo !== 'B' ? (
+              <>
+                <div className="flex justify-between text-texto-suave"><span>Neto gravado</span><span className="tabular-nums">{fmt(iva.neto)}</span></div>
+                {iva.detalle.map((d) => (
+                  <div key={d.alicuota} className="flex justify-between text-texto-suave"><span>IVA {pct(d.alicuota)}</span><span className="tabular-nums">{fmt(d.iva)}</span></div>
+                ))}
+              </>
+            ) : iva ? (
+              <>
+                <div className="flex justify-between text-texto-suave"><span>Subtotal</span><span className="tabular-nums">{fmt(total)}</span></div>
+                {/* Régimen de Transparencia Fiscal al Consumidor (Ley 27.743): la B muestra el IVA contenido. */}
+                {iva.detalle.map((d) => (
+                  <div key={d.alicuota} className="flex justify-between text-texto-suave"><span>IVA contenido {pct(d.alicuota)}</span><span className="tabular-nums">{fmt(d.iva)}</span></div>
+                ))}
+              </>
+            ) : (
+              <>
+                <div className="flex justify-between text-texto-suave"><span>Subtotal</span><span>{fmt(total, simboloMoneda)}</span></div>
+                <div className="flex justify-between text-texto-suave"><span>IVA</span><span>{esE ? 'Exento (exportación)' : 'No corresponde'}</span></div>
+              </>
+            )}
             {/* El total en su propia línea y sin cortar: con USD y montos grandes no entra al lado de "Total". */}
             <div className="@container flex flex-col gap-0.5 border-t-[1.5px] border-dashed border-borde pt-3.5">
               <strong>Total</strong>
@@ -792,7 +908,9 @@ function FormularioFactura() {
             <p className="text-base font-semibold leading-snug">
               {esE
                 ? <>Para exportar usás la <span className="text-acento">Factura E</span>. Cargá el país y la moneda del exterior.</>
-                : <>Te puse <span className="text-acento">Factura C</span> porque sos monotributista. Revisá el monto y yo le pido el CAE a ARCA.</>}
+                : inscripto
+                  ? <>Te puse <span className="text-acento">Factura {tipo}</span> {tipo === 'A' ? 'porque tu cliente es inscripto o monotributista' : tipo === 'B' ? 'porque tu cliente es consumidor final o exento' : 'como pediste'}. Revisá el monto y yo le pido el CAE a ARCA.</>
+                  : <>Te puse <span className="text-acento">Factura C</span> porque sos monotributista. Revisá el monto y yo le pido el CAE a ARCA.</>}
             </p>
           </div>
         </aside>

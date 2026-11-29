@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Facti } from '@/components/Facti';
 import { Icon } from '@/components/Icon';
+import { PaymentIcon } from 'react-svg-credit-card-payment-icons';
 import { conTarjeta, TarjetaMercadoPago } from './TarjetaMercadoPago';
+import { MiniLogo } from './TarjetaVisual';
 import { Uso } from '@/components/UsoPlan';
 import { cancelarPro, sincronizarPagos, suscribirsePro, type EstadoPagos, type Plan, type Suscripcion } from '@/lib/api';
 import type { Medio } from '@/lib/billetera';
@@ -372,11 +374,22 @@ function ElegirPago({
       </Desplegable>
       <Desplegable abierto={abierto}>
         <div className="flex flex-col gap-4">
+          {conTarjeta && (
+            <div role="radiogroup" aria-label="Cómo querés pagar" className="grid grid-cols-2 gap-3">
+              <OpcionPago activa={!conCuenta} onClick={() => setConCuenta(false)} nombre="Tarjeta">
+                <span className="flex items-center gap-1">
+                  {(['Visa', 'Mastercard', 'Amex', 'Maestro'] as const).map((t) => (
+                    <PaymentIcon key={t} type={t} format="flatRounded" width={34} aria-hidden="true" />
+                  ))}
+                </span>
+              </OpcionPago>
+              <OpcionPago activa={conCuenta} onClick={() => setConCuenta(true)} nombre="Mercado Pago">
+                <MiniLogo medio={{ tipo: 'mercadopago' } as Medio} ancho={34} />
+              </OpcionPago>
+            </div>
+          )}
           {!conCuenta && importe ? (
-            <>
-              <strong>Pagá con tu tarjeta</strong>
-              <TarjetaMercadoPago importe={importe} email={email || undefined} onFicha={conFicha} />
-            </>
+            <TarjetaMercadoPago importe={importe} email={email || undefined} onFicha={conFicha} />
           ) : (
             <>
               <label className="flex flex-col gap-1.5">
@@ -404,18 +417,29 @@ function ElegirPago({
               </button>
             </>
           )}
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {conTarjeta && (
-              <button type="button" onClick={() => setConCuenta((v) => !v)} className="text-left font-semibold text-primario-oscuro underline-offset-2 hover:underline">
-                {conCuenta ? 'Mejor pago con tarjeta' : 'Prefiero pagar con mi cuenta de Mercado Pago'}
-              </button>
-            )}
-            <button type="button" onClick={() => setAbierto(false)} className="font-semibold text-texto-suave underline-offset-2 hover:underline">
-              Cancelar
-            </button>
-          </div>
+          <button type="button" onClick={() => setAbierto(false)} className="self-start font-semibold text-texto-suave underline-offset-2 hover:underline">
+            Cancelar
+          </button>
         </div>
       </Desplegable>
     </div>
+  );
+}
+
+/** Una opción de pago: los logos de la marca y su nombre; la elegida queda marcada en índigo. */
+function OpcionPago({ activa, onClick, nombre, children }: { activa: boolean; onClick: () => void; nombre: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={activa}
+      onClick={onClick}
+      className={`flex min-w-0 flex-col items-start gap-2 rounded-[16px] border-[1.5px] p-3.5 text-left transition-colors ${
+        activa ? 'border-primario bg-primario-suave' : 'border-borde bg-white hover:border-primario'
+      }`}
+    >
+      {children}
+      <span className={`font-bold ${activa ? 'text-primario-oscuro' : 'text-texto'}`}>{nombre}</span>
+    </button>
   );
 }

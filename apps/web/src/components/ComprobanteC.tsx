@@ -9,7 +9,15 @@ export interface ItemComprobante {
   cantidad: number;
   unidad?: string;
   precioUnitario: number;
+  /** IVA en % (A, B y M). En la A y la M el precio es sin IVA; en la B, con IVA incluido. */
+  alicuota?: number;
 }
+
+const LEYENDA_27618 =
+  'El crédito fiscal discriminado en el presente comprobante, sólo podrá ser computado a efectos del Régimen de Sostenimiento e Inclusión Fiscal para Pequeños Contribuyentes de la Ley N° 27.618';
+/** Alícuotas que ARCA lista en el pie de la Factura A, aunque estén en cero. */
+const ALICUOTAS_PIE = [27, 21, 10.5, 5, 2.5, 0];
+const pct = (a: number) => `${String(a).replace('.', ',')}%`;
 
 export interface DatosComprobanteC {
   // Identificación del comprobante (por defecto Factura C)
@@ -28,6 +36,8 @@ export interface DatosComprobanteC {
   // Detalle y totales
   items: ItemComprobante[];
   otrosTributos?: number;
+  /** Factura A a un monotributista (Ley 27.618). */
+  leyenda27618?: boolean;
   // ARCA
   cae: string;
   caeVto: string; // dd/mm/yyyy
@@ -44,8 +54,9 @@ const celda: CSSProperties = { padding: '7px 6px', borderBottom: '1px solid #E3E
 const th: CSSProperties = { padding: '7px 6px', fontWeight: 800, borderBottom: `1px solid ${linea}` };
 
 /**
- * Factura C en el formato oficial de ARCA (A4, 794×1123). El QR se genera de verdad
- * a partir de la URL de verificación de ARCA. El emisor es, por ahora, un perfil fijo.
+ * Comprobante en el formato oficial de ARCA (A4, 794×1123): la C sin IVA, la A y la M con el IVA
+ * discriminado por alícuota, y la B con el IVA incluido (y el "IVA contenido" de la Ley 27.743).
+ * El QR se genera de verdad a partir de la URL de verificación de ARCA.
  */
 export function ComprobanteC({ datos }: { datos: DatosComprobanteC }) {
   const [qr, setQr] = useState<string | null>(null);
@@ -54,13 +65,24 @@ export function ComprobanteC({ datos }: { datos: DatosComprobanteC }) {
   const titulo = datos.titulo ?? 'FACTURA';
   const cod = datos.cod ?? '011';
 
+  const discrimina = letra === 'A' || letra === 'M';
+  const r2 = (x: number) => Math.round(x * 100) / 100;
   const items = datos.items.map((it, i) => {
-    const subtotal = it.cantidad * it.precioUnitario;
-    return { ...it, codigo: String(i + 1).padStart(4, '0'), subtotal };
+    const subtotal = r2(it.cantidad * it.precioUnitario);
+    const conIva = discrimina ? r2(subtotal * (1 + (it.alicuota ?? 0) / 100)) : subtotal;
+    return { ...it, codigo: String(i + 1).padStart(4, '0'), subtotal, conIva };
   });
   const subtotal = items.reduce((a, it) => a + it.subtotal, 0);
   const otros = datos.otrosTributos ?? 0;
-  const total = subtotal + otros;
+  // IVA por alícuota, igual que la API: en la A y la M sobre el neto; en la B, el contenido en el precio.
+  const porAlicuota = new Map<number, number>();
+  for (const it of items) if (it.alicuota !== undefined) porAlicuota.set(it.alicuota, (porAlicuota.get(it.alicuota) ?? 0) + it.subtotal);
+  const ivaDe = (a: number) => {
+    const imp = porAlicuota.get(a) ?? 0;
+    return letra === 'B' ? r2(imp - r2(imp / (1 + a / 100))) : r2((imp * a) / 100);
+  };
+  const ivaTotal = r2([...porAlicuota.keys()].reduce((s, a) => s + ivaDe(a), 0));
+  const total = discrimina ? r2(subtotal + ivaTotal + otros) : r2(subtotal + otros);
 
   useEffect(() => {
     QRCode.toDataURL(datos.qrUrl, { margin: 0, width: 216, errorCorrectionLevel: 'M' })
@@ -139,9 +161,19 @@ export function ComprobanteC({ datos }: { datos: DatosComprobanteC }) {
             <th style={{ ...th, textAlign: 'right' }}>Cantidad</th>
             <th style={{ ...th, textAlign: 'left' }}>U. Medida</th>
             <th style={{ ...th, textAlign: 'right' }}>Precio Unit.</th>
-            <th style={{ ...th, textAlign: 'right' }}>% Bonif</th>
-            <th style={{ ...th, textAlign: 'right' }}>Imp. Bonif.</th>
-            <th style={{ ...th, textAlign: 'right' }}>Subtotal</th>
+            {discrimina ? (
+              <>
+                <th style={{ ...th, textAlign: 'right' }}>Subtotal</th>
+                <th style={{ ...th, textAlign: 'right' }}>Alíc. IVA</th>
+                <th style={{ ...th, textAlign: 'right' }}>Subtotal c/IVA</th>
+              </>
+            ) : (
+              <>
+                <th style={{ ...th, textAlign: 'right' }}>% Bonif</th>
+                <th style={{ ...th, textAlign: 'right' }}>Imp. Bonif.</th>
+                <th style={{ ...th, textAlign: 'right' }}>Subtotal</th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -152,9 +184,19 @@ export function ComprobanteC({ datos }: { datos: DatosComprobanteC }) {
               <td style={{ ...celda, textAlign: 'right' }}>{fmt2(it.cantidad)}</td>
               <td style={{ ...celda, textAlign: 'left' }}>{it.unidad ?? 'unidades'}</td>
               <td style={{ ...celda, textAlign: 'right' }}>{fmt2(it.precioUnitario)}</td>
-              <td style={{ ...celda, textAlign: 'right' }}>0,00</td>
-              <td style={{ ...celda, textAlign: 'right' }}>0,00</td>
-              <td style={{ ...celda, textAlign: 'right' }}>{fmt2(it.subtotal)}</td>
+              {discrimina ? (
+                <>
+                  <td style={{ ...celda, textAlign: 'right' }}>{fmt2(it.subtotal)}</td>
+                  <td style={{ ...celda, textAlign: 'right' }}>{pct(it.alicuota ?? 0)}</td>
+                  <td style={{ ...celda, textAlign: 'right' }}>{fmt2(it.conIva)}</td>
+                </>
+              ) : (
+                <>
+                  <td style={{ ...celda, textAlign: 'right' }}>0,00</td>
+                  <td style={{ ...celda, textAlign: 'right' }}>0,00</td>
+                  <td style={{ ...celda, textAlign: 'right' }}>{fmt2(it.subtotal)}</td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>
@@ -165,11 +207,34 @@ export function ComprobanteC({ datos }: { datos: DatosComprobanteC }) {
       {/* Totales */}
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <div style={{ width: 330, border: `1px solid ${linea}`, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24 }}><span style={bold}>Subtotal: $</span><span>{fmt2(subtotal)}</span></div>
+          {discrimina ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24 }}><span style={bold}>Importe Neto Gravado: $</span><span>{fmt2(subtotal)}</span></div>
+              {ALICUOTAS_PIE.map((a) => (
+                <div key={a} style={{ display: 'flex', justifyContent: 'space-between', gap: 24 }}><span style={bold}>IVA {pct(a)}: $</span><span>{fmt2(ivaDe(a))}</span></div>
+              ))}
+            </>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24 }}><span style={bold}>Subtotal: $</span><span>{fmt2(subtotal)}</span></div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24 }}><span style={bold}>Importe Otros Tributos: $</span><span>{fmt2(otros)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24, fontSize: 16, fontWeight: 800, borderTop: `1px solid ${linea}`, paddingTop: 8, marginTop: 4 }}><span style={bold}>Importe Total: $</span><span>{fmt2(total)}</span></div>
         </div>
       </div>
+
+      {/* Factura B: Régimen de Transparencia Fiscal al Consumidor (Ley 27.743) */}
+      {letra === 'B' && (
+        <div style={{ border: `1px solid ${linea}`, padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span style={{ fontWeight: 800, fontStyle: 'italic' }}>Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)</span>
+          <div style={{ display: 'flex', gap: 28 }}>
+            <div style={fila}><span style={bold}>IVA Contenido: $</span><span>{fmt2(ivaTotal)}</span></div>
+            <div style={fila}><span style={bold}>Otros Impuestos Nacionales Indirectos: $</span><span>0,00</span></div>
+          </div>
+        </div>
+      )}
+
+      {/* Factura A a monotributista (Ley 27.618) */}
+      {datos.leyenda27618 && <div style={{ border: `1px solid ${linea}`, padding: '10px 16px', fontWeight: 700 }}>{LEYENDA_27618}</div>}
 
       {/* QR + ARCA + CAE */}
       <div style={{ borderTop: `1px solid ${linea}`, paddingTop: 12, display: 'flex', gap: 16, alignItems: 'center' }}>

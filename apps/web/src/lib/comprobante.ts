@@ -2,27 +2,34 @@ import type { DatosComprobanteC } from '@/components/ComprobanteC';
 import { condicionTexto, type Comprobante, type Cuenta } from '@/lib/api';
 import { fecha, formatearCuit, nombrePropio } from '@/lib/formato';
 
-const TITULOS: Record<string, { titulo: string; cod: string }> = {
-  C: { titulo: 'FACTURA', cod: '011' },
-  ND: { titulo: 'NOTA DE DÉBITO', cod: '012' },
-  NC: { titulo: 'NOTA DE CRÉDITO', cod: '013' },
-};
+const TITULOS: Record<string, string> = { NC: 'NOTA DE CRÉDITO', ND: 'NOTA DE DÉBITO' };
+
+/** Letra según el tipo de comprobante de ARCA (las notas de crédito y débito llevan la de su factura). */
+function letraDe(tipo: number): string {
+  if ([1, 2, 3].includes(tipo)) return 'A';
+  if ([6, 7, 8].includes(tipo)) return 'B';
+  if ([51, 52, 53].includes(tipo)) return 'M';
+  return 'C';
+}
 
 /** Arma los datos del comprobante oficial (formato ARCA) a partir de lo guardado en la API. */
 export function datosComprobante(c: Comprobante, emisor: Cuenta): DatosComprobanteC {
-  const t = TITULOS[c.sigla] ?? TITULOS.C!;
   const r = c.receptor;
   const identificado = r.docNro && r.docNro !== '0';
+  const letra = letraDe(c.tipo);
   return {
-    letra: 'C',
-    titulo: t.titulo,
-    cod: t.cod,
+    letra,
+    titulo: TITULOS[c.sigla] ?? 'FACTURA',
+    cod: String(c.tipo).padStart(3, '0'),
+    // Ley 27.618: Factura A (o su nota) a un monotributista.
+    leyenda27618: letra === 'A' && [6, 13, 16].includes(r.condicionIvaId),
     emisor: {
       razonSocial: emisor.nombre || formatearCuit(emisor.cuit),
       domicilio: emisor.domicilio || '—',
       cuit: emisor.cuit,
       ingresosBrutos: emisor.ingresosBrutos || '—',
       inicioActividades: emisor.inicioActividades ? fecha(emisor.inicioActividades) : '—',
+      condicionIva: letra === 'C' ? 'Responsable Monotributo' : 'IVA Responsable Inscripto',
     },
     puntoVenta: c.puntoVenta,
     numero: c.numero,
@@ -35,7 +42,7 @@ export function datosComprobante(c: Comprobante, emisor: Cuenta): DatosComproban
       domicilio: r.domicilio || '—',
       condicionVenta: c.condicionVenta || '—',
     },
-    items: (c.items ?? []).map((it) => ({ descripcion: it.descripcion, cantidad: it.cantidad, unidad: it.unidad || undefined, precioUnitario: it.precioUnitario })),
+    items: (c.items ?? []).map((it) => ({ descripcion: it.descripcion, cantidad: it.cantidad, unidad: it.unidad || undefined, precioUnitario: it.precioUnitario, alicuota: it.alicuota })),
     cae: c.cae,
     caeVto: fecha(c.caeVto),
     qrUrl: c.qr,

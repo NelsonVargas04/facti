@@ -8,6 +8,7 @@ package demo
 import (
 	"context"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -77,7 +78,7 @@ func Datos(puntoVenta int, cuitReal, nombre string) (*datos.Memoria, error) {
 	c, err = m.AsignarCuit(ctx, c.ID, cuitEmisor, datos.Perfil{
 		Nombre:    strings.ToUpper(strings.TrimSpace(nombre)),
 		Domicilio: "Av. Corrientes 1234 - CABA",
-		Condicion: "monotributo",
+		Condicion: condicionDemo(),
 		Categoria: "D",
 	})
 	if err != nil {
@@ -167,4 +168,13 @@ func Datos(puntoVenta int, cuitReal, nombre string) (*datos.Memoria, error) {
 		}
 	}
 	return m, nil
+}
+
+// condicionDemo: monotributo por defecto; con FACTI_DEMO_CONDICION=responsable_inscripto se prueban las
+// facturas A, B y M en la compu.
+func condicionDemo() string {
+	if c := strings.TrimSpace(os.Getenv("FACTI_DEMO_CONDICION")); c != "" {
+		return c
+	}
+	return "monotributo"
 }

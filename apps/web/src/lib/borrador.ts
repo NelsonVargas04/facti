@@ -16,6 +16,8 @@ export interface ItemBorrador {
   cant: string;
   unidad: string;
   precio: string;
+  /** IVA en % (A, B y M). */
+  iva?: string;
 }
 
 export interface Borrador {
@@ -23,7 +25,7 @@ export interface Borrador {
   guardadoEn: string; // ISO
   /** Si viene de "Repetir factura", el número corto de la original. */
   repiteDe?: number;
-  tipo: 'C' | 'E';
+  tipo: 'A' | 'B' | 'C' | 'E' | 'M';
   incluyeServicio: boolean;
   docTipo: number;
   cuit: string;

@@ -162,6 +162,8 @@ func TestCORS(t *testing.T) {
 type arcaSimulado struct {
 	pedidos atomic.Int32
 	ultimo  atomic.Int64
+	// cuerpo del último FECAESolicitar, para revisar lo que se mandó (IVA, alícuotas…).
+	ultimoCAE atomic.Value
 }
 
 func (a *arcaSimulado) clientes(t *testing.T) *ClientesArca {
@@ -190,6 +192,8 @@ func (a *arcaSimulado) clientes(t *testing.T) *ClientesArca {
 		case "FECompUltimoAutorizado":
 			resultado = fmt.Sprintf("<CbteNro>%d</CbteNro>", a.ultimo.Load())
 		case "FECAESolicitar":
+			b, _ := io.ReadAll(r.Body)
+			a.ultimoCAE.Store(string(b))
 			n := a.ultimo.Add(1)
 			resultado = fmt.Sprintf("<FeDetResp><FECAEDetResponse><Resultado>A</Resultado><CbteDesde>%d</CbteDesde>"+
 				"<CAE>76419283746521</CAE><CAEFchVto>20261101</CAEFchVto></FECAEDetResponse></FeDetResp>", n)

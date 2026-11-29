@@ -152,7 +152,11 @@ type nuevaFactura struct {
 		Cantidad       *float64 `json:"cantidad"`
 		Unidad         string   `json:"unidad"`
 		PrecioUnitario *float64 `json:"precioUnitario"`
+		// Alicuota de IVA en % (A, B y M). En la A y la M el precio va sin IVA; en la B, con IVA.
+		Alicuota *float64 `json:"alicuota"`
 	} `json:"items"`
+	// Letra: "C" (por defecto, monotributo y exentos) o "A", "B", "M" (responsables inscriptos).
+	Letra string `json:"letra"`
 	// RecurrenteID: si se emite desde una factura recurrente, para pasarla al mes siguiente.
 	RecurrenteID *int64 `json:"recurrenteId,omitempty"`
 }
@@ -184,7 +188,7 @@ func parseFecha(s string, ahora time.Time) (time.Time, error) {
 	return d.Add(12 * time.Hour), nil
 }
 
-// emitirFactura emite una Factura C (fase 1: persona humana monotributo) y devuelve el CAE y el QR.
+// emitirFactura emite una Factura A, B, C o M y devuelve el CAE y el QR.
 func (s *Servidor) emitirFactura(w http.ResponseWriter, r *http.Request) error {
 	var body nuevaFactura
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil || !body.valido() {
@@ -213,25 +217,51 @@ func (s *Servidor) emitirFactura(w http.ResponseWriter, r *http.Request) error {
 
 // facturaPreparada: lo que se calcula del pedido antes de ir a ARCA.
 type facturaPreparada struct {
-	items    []datos.Item
-	total    float64
-	fecha    time.Time
-	servicio *arca.PeriodoServicio
+	letra     string
+	items     []datos.Item
+	total     float64
+	neto      float64
+	iva       float64
+	alicuotas []arca.AlicuotaIva
+	fecha     time.Time
+	servicio  *arca.PeriodoServicio
 }
 
 // preparar valida importes y fechas del pedido (errores 400, antes de tocar ARCA).
 func (body nuevaFactura) preparar(ahora time.Time) (facturaPreparada, error) {
 	var p facturaPreparada
+	p.letra = letraDe(body.Letra)
+	if p.letra == "" {
+		return p, pedidoInvalido("letra_invalida", "El tipo de factura tiene que ser A, B, C o M.")
+	}
+	conIVA := p.letra != "C"
+	// Por alícuota: en la A y la M se suma el neto; en la B, el total con IVA incluido.
+	porAlicuota := map[float64]float64{}
 	p.items = make([]datos.Item, len(body.Items))
 	for i, it := range body.Items {
 		sub := math.Round(*it.Cantidad**it.PrecioUnitario*100) / 100
-		p.total += sub
 		p.items[i] = datos.Item{
 			Descripcion: strings.TrimSpace(it.Descripcion), Cantidad: *it.Cantidad, Unidad: it.Unidad,
 			PrecioUnitario: *it.PrecioUnitario, Subtotal: sub,
 		}
+		if !conIVA {
+			p.total += sub
+			continue
+		}
+		if it.Alicuota == nil || idAlicuota(*it.Alicuota) == 0 {
+			return p, pedidoInvalido("alicuota_invalida", "Elegí la alícuota de IVA de cada ítem (21%, 10,5%, 27%, 5%, 2,5% o 0%).")
+		}
+		a := *it.Alicuota
+		p.items[i].Alicuota = &a
+		porAlicuota[a] += sub
 	}
-	p.total = math.Round(p.total*100) / 100
+	if conIVA {
+		p.neto, p.iva, p.alicuotas = calcularIVA(p.letra, porAlicuota)
+		p.total = math.Round((p.neto+p.iva)*100) / 100
+	} else {
+		p.total = math.Round(p.total*100) / 100
+		p.neto = p.total
+	}
 	if p.total <= 0 {
 		return p, pedidoInvalido("total_invalido", "El total debe ser mayor a cero.")
 	}
@@ -260,11 +290,14 @@ func (s *Servidor) emitirC(ctx context.Context, d datos.Datos, cuenta datos.Cuen
 // Las notas de crédito no cuentan para el límite del plan ni quedan para cobrar.
 func (s *Servidor) emitirTipoC(ctx context.Context, d datos.Datos, cuenta datos.Cuenta, cl *ClientesArca, body nuevaFactura, prep facturaPreparada, original *datos.Comprobante) (facturaEmitida, error) {
 	fecha, total, servicio := prep.fecha, prep.total, prep.servicio
-	tipo, nombre, cobro := arca.FacturaC, "la factura", datos.Pendiente
+	if err := letraPermitida(cuenta.Condicion, prep.letra, *body.Receptor.CondicionIvaReceptorID); err != nil {
+		return facturaEmitida{}, err
+	}
+	tipo, nombre, cobro := tipoFactura(prep.letra), "la factura", datos.Pendiente
 	var asociados []arca.ComprobanteAsociado
 	var asociadoID *int64
 	if original != nil {
-		tipo, nombre, cobro = arca.NotaCreditoC, "la nota de crédito", datos.SinCobro
+		tipo, nombre, cobro = tipoNotaCredito(prep.letra), "la nota de crédito", datos.SinCobro
 		fechaOrig, _ := time.ParseInLocation("2006-01-02", original.Fecha, arca.HoraArgentina)
 		asociados = []arca.ComprobanteAsociado{{
 			Tipo: original.Tipo, PuntoVenta: original.PuntoVenta, Numero: original.Numero, Cuit: cuenta.Cuit, Fecha: fechaOrig,
@@ -298,7 +331,9 @@ func (s *Servidor) emitirTipoC(ctx context.Context, d datos.Datos, cuenta datos.
 		CondicionIvaReceptorID: *rec.CondicionIvaReceptorID,
 		Fecha:                  fecha,
 		ImporteTotal:           total,
-		ImporteNeto:            total, // La Factura C no discrimina IVA.
+		ImporteNeto:            prep.neto, // En la C es el total (no discrimina IVA).
+		ImporteIva:             prep.iva,
+		Alicuotas:              prep.alicuotas,
 		Servicio:               servicio,
 		Asociados:              asociados,
 	})
@@ -320,7 +355,7 @@ func (s *Servidor) emitirTipoC(ctx context.Context, d datos.Datos, cuenta datos.
 
 	out := facturaEmitida{
 		Aprobado:   true,
-		Letra:      "C",
+		Letra:      prep.letra,
 		Tipo:       tipo,
 		PuntoVenta: pv,
 		Numero:     res.Numero,
@@ -349,7 +384,7 @@ func (s *Servidor) emitirTipoC(ctx context.Context, d datos.Datos, cuenta datos.
 
 	comp := datos.Comprobante{
 		Tipo: tipo, PuntoVenta: pv, Numero: res.Numero, Fecha: fechaISO, AsociadoID: asociadoID,
-		Concepto: body.Concepto, Moneda: "PES", Cotizacion: 1, Total: total, Neto: total,
+		Concepto: body.Concepto, Moneda: "PES", Cotizacion: 1, Total: total, Neto: prep.neto, IVA: prep.iva,
 		CAE: res.CAE, CAEVto: out.VencimientoCAE, QR: out.QR,
 		CondicionVenta: body.CondicionVenta,
 		Receptor: datos.Receptor{

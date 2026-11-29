@@ -221,9 +221,9 @@ func (p *Postgres) GuardarComprobante(ctx context.Context, cuentaID int64, c *Co
 	}
 	for i, it := range c.Items {
 		if _, err := tx.Exec(ctx, `
-			insert into facti.items (comprobante_id, orden, descripcion, cantidad, unidad, precio_unitario, subtotal)
-			values ($1, $2, $3, $4, $5, $6, $7)`,
-			c.ID, i+1, it.Descripcion, it.Cantidad, it.Unidad, it.PrecioUnitario, it.Subtotal); err != nil {
+			insert into facti.items (comprobante_id, orden, descripcion, cantidad, unidad, precio_unitario, subtotal, alicuota)
+			values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			c.ID, i+1, it.Descripcion, it.Cantidad, it.Unidad, it.PrecioUnitario, it.Subtotal, it.Alicuota); err != nil {
 			return fmt.Errorf("guardar ítem %d: %w", i+1, err)
 		}
 	}
@@ -270,14 +270,14 @@ func (p *Postgres) Comprobante(ctx context.Context, cuentaID, id int64) (Comprob
 		return c, err
 	}
 	filas, err := p.pool.Query(ctx, `
-		select descripcion, cantidad::float8, unidad, precio_unitario::float8, subtotal::float8
+		select descripcion, cantidad::float8, unidad, precio_unitario::float8, subtotal::float8, alicuota::float8
 		from facti.items where comprobante_id = $1 order by orden`, id)
 	if err != nil {
 		return c, err
 	}
 	c.Items, err = pgx.CollectRows(filas, func(r pgx.CollectableRow) (Item, error) {
 		var it Item
-		err := r.Scan(&it.Descripcion, &it.Cantidad, &it.Unidad, &it.PrecioUnitario, &it.Subtotal)
+		err := r.Scan(&it.Descripcion, &it.Cantidad, &it.Unidad, &it.PrecioUnitario, &it.Subtotal, &it.Alicuota)
 		return it, err
 	})
 	if err != nil || c.AsociadoID == nil {

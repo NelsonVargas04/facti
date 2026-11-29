@@ -193,7 +193,7 @@ export interface Comprobante {
   clienteId?: number;
   cobro: Cobro;
   cobradaEn?: string;
-  items?: { descripcion: string; cantidad: number; unidad: string; precioUnitario: number; subtotal: number }[];
+  items?: { descripcion: string; cantidad: number; unidad: string; precioUnitario: number; subtotal: number; alicuota?: number }[];
   creadoEn: string;
   /** En una nota de crédito: la factura que anula o corrige. */
   asociadoId?: number;
@@ -369,7 +369,10 @@ export interface NuevaFacturaReq {
   fecha?: string;
   condicionVenta?: string;
   periodoServicio?: { desde: string; hasta: string; vencimientoPago: string };
-  items: { descripcion: string; cantidad: number; unidad?: string; precioUnitario: number }[];
+  /** IVA en % por ítem (A, B y M). En la A y la M el precio va sin IVA; en la B, con IVA incluido. */
+  items: { descripcion: string; cantidad: number; unidad?: string; precioUnitario: number; alicuota?: number }[];
+  /** A, B o M para responsables inscriptos; C (por defecto) para monotributo y exentos. */
+  letra?: 'A' | 'B' | 'C' | 'M';
   /** Si se emite desde una factura recurrente: la API la pasa al mes siguiente. */
   recurrenteId?: number;
 }

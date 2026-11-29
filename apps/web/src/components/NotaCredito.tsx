@@ -17,7 +17,7 @@ function parseNum(s: string): number {
 }
 
 /**
- * Tarjeta para anular o corregir una Factura C con una Nota de Crédito C.
+ * Tarjeta para anular o corregir una Factura A, B, C o M con su Nota de Crédito (misma letra).
  * En una nota de crédito, muestra qué factura anula.
  */
 export function NotaCredito({ comprobante: f }: { comprobante: Comprobante }) {
@@ -45,7 +45,7 @@ export function NotaCredito({ comprobante: f }: { comprobante: Comprobante }) {
       </div>
     );
   }
-  if (f.sigla !== 'C') return null;
+  if (!['A', 'B', 'C', 'M'].includes(f.sigla)) return null;
 
   const queda = Math.round((f.total - (f.acreditado ?? 0)) * 100) / 100;
   if (queda <= 0) {

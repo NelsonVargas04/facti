@@ -1,5 +1,6 @@
 'use client';
 
+import { useSesion } from '@/lib/sesion';
 import Link from 'next/link';
 import { Numero } from '@/components/Animado';
 import { AvisoApi } from '@/components/AvisoApi';
@@ -62,6 +63,12 @@ export default function Inicio() {
   const r = resumen.dato;
   const mes = r ? nombreMes(r.mes) : '';
   const nombre = cuenta.dato?.cuenta.nombre;
+  // El nombre de pila sale de Google (given_name / full_name): el del padrón es "APELLIDOS NOMBRES" y
+  // con dos apellidos o dos nombres no se sabe cuál es cuál ("VARGAS PLANAS NELSON EDUARDO").
+  const sesion = useSesion();
+  const meta = sesion.estado === 'con_sesion' ? (sesion.sesion.user.user_metadata as Record<string, unknown> | undefined) : undefined;
+  const deGoogle = String(meta?.given_name ?? meta?.full_name ?? meta?.name ?? '').trim().split(/\s+/)[0] ?? '';
+  const pila = deGoogle ? deGoogle.charAt(0).toUpperCase() + deGoogle.slice(1).toLowerCase() : nombre ? nombrePila(nombre) : '';
   const pendientes = r?.porCobrar.facturas ?? 0;
   const arcaOk = arca.estado === 'ok' && arca.dato.servidores.app === 'OK';
 
@@ -79,7 +86,7 @@ export default function Inicio() {
       {/* Encabezado */}
       <div className="aparece flex flex-wrap items-center justify-between gap-5">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight sm:text-[34px]">{nombre ? `Hola, ${nombrePila(nombre)}` : 'Hola'}</h1>
+          <h1 className="text-[28px] font-bold leading-tight sm:text-[34px]">{pila ? `Hola, ${pila}` : 'Hola'}</h1>
           <p className="text-texto-suave">{r ? `Este es el resumen de ${mes}.` : 'Tu resumen del mes.'}</p>
         </div>
         {r && (

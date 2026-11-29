@@ -40,8 +40,10 @@ func (s *Servidor) emitirNotaCredito(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return err
 	}
-	if orig.Tipo != arca.FacturaC {
-		return pedidoInvalido("no_corresponde", "Solo se puede hacer una nota de crédito sobre una Factura C.")
+	switch orig.Tipo {
+	case arca.FacturaA, arca.FacturaB, arca.FacturaC, arca.FacturaM:
+	default:
+		return pedidoInvalido("no_corresponde", "Solo se puede hacer una nota de crédito sobre una Factura A, B, C o M.")
 	}
 	disponible := redondear(orig.Total - orig.Acreditado)
 	if disponible <= 0 {
@@ -78,19 +80,34 @@ func (s *Servidor) emitirNotaCredito(w http.ResponseWriter, r *http.Request) err
 // Anulación total: repite los ítems. Parcial: un solo ítem con el motivo y el importe.
 func prepararNotaCredito(orig datos.Comprobante, importe float64, total bool, motivo string, ahora time.Time) (facturaPreparada, nuevaFactura, error) {
 	numero := fmt.Sprintf("%05d-%08d", orig.PuntoVenta, orig.Numero)
+	letra := arca.LetraDeTipo(orig.Tipo)
 	items := orig.Items
 	if !total || len(items) == 0 {
 		desc := motivo
 		if desc == "" {
-			desc = "Ajuste de la Factura C " + numero
+			desc = "Ajuste de la Factura " + letra + " " + numero
 		}
-		items = []datos.Item{{Descripcion: desc, Cantidad: 1, Unidad: "unidades", PrecioUnitario: importe, Subtotal: importe}}
+		it := datos.Item{Descripcion: desc, Cantidad: 1, Unidad: "unidades", PrecioUnitario: importe, Subtotal: importe}
+		// Con IVA, la nota parcial lleva la alícuota de la factura (si tenía una sola). En la A y la M el
+		// precio va sin IVA: se saca del importe pedido, que es con IVA.
+		if letra != "C" {
+			a, ok := alicuotaUnica(orig.Items)
+			if !ok {
+				return facturaPreparada{}, nuevaFactura{}, pedidoInvalido("varias_alicuotas", "Esta factura tiene ítems con distintas alícuotas de IVA: anulala completa y hacé una nueva.")
+			}
+			it.Alicuota = &a
+			if letra != "B" {
+				it.PrecioUnitario = redondear(importe / (1 + a/100))
+			}
+		}
+		items = []datos.Item{it}
 	}
 	type item struct {
-		Descripcion    string  `json:"descripcion"`
-		Cantidad       float64 `json:"cantidad"`
-		Unidad         string  `json:"unidad"`
-		PrecioUnitario float64 `json:"precioUnitario"`
+		Descripcion    string   `json:"descripcion"`
+		Cantidad       float64  `json:"cantidad"`
+		Unidad         string   `json:"unidad"`
+		PrecioUnitario float64  `json:"precioUnitario"`
+		Alicuota       *float64 `json:"alicuota,omitempty"`
 	}
 	pedido := map[string]any{
 		"receptor": map[string]any{
@@ -101,13 +118,14 @@ func prepararNotaCredito(orig datos.Comprobante, importe float64, total bool, mo
 		},
 		"concepto":       orig.Concepto,
 		"condicionVenta": orig.CondicionVenta,
+		"letra":          letra,
 	}
 	if p := orig.Periodo; p != nil {
 		pedido["periodoServicio"] = map[string]string{"desde": p.Desde, "hasta": p.Hasta, "vencimientoPago": p.VtoPago}
 	}
 	lista := make([]item, len(items))
 	for i, it := range items {
-		lista[i] = item{it.Descripcion, it.Cantidad, it.Unidad, it.PrecioUnitario}
+		lista[i] = item{it.Descripcion, it.Cantidad, it.Unidad, it.PrecioUnitario, it.Alicuota}
 	}
 	pedido["items"] = lista
 
@@ -122,7 +140,7 @@ func prepararNotaCredito(orig datos.Comprobante, importe float64, total bool, mo
 		return prep, nf, err
 	}
 	// El total de la nota es el importe pedido (en una anulación total, la suma de los ítems ya coincide).
-	if math.Abs(prep.total-importe) > 0.01 {
+	if math.Abs(prep.total-importe) > 0.015 {
 		return prep, nf, pedidoInvalido("importe_invalido", "El importe de la nota no coincide con el de los ítems de la factura.")
 	}
 	if p := orig.Periodo; p == nil && orig.Concepto != arca.ConceptoProductos {
@@ -132,3 +150,22 @@ func prepararNotaCredito(orig datos.Comprobante, importe float64, total bool, mo
 }
 
 func redondear(x float64) float64 { return math.Round(x*100) / 100 }
+
+// alicuotaUnica devuelve la alícuota de los ítems si es una sola.
+func alicuotaUnica(items []datos.Item) (float64, bool) {
+	var a *float64
+	for _, it := range items {
+		if it.Alicuota == nil || (a != nil && *a != *it.Alicuota) {
+			return 0, false
+		}
+		a = it.Alicuota
+	}
+	return derefCero(a), a != nil
+}
+
+func derefCero(p *float64) float64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
