@@ -82,6 +82,18 @@ func (m *Memoria) ActualizarPerfil(_ context.Context, cuentaID int64, p Perfil) 
 	return Cuenta{}, ErrNoEncontrado
 }
 
+func (m *Memoria) AsignarPuntoVenta(_ context.Context, cuentaID int64, puntoVenta int) (Cuenta, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.cuentas {
+		if m.cuentas[i].ID == cuentaID {
+			m.cuentas[i].PuntoVenta = puntoVenta
+			return m.vigente(m.cuentas[i]), nil
+		}
+	}
+	return Cuenta{}, ErrNoEncontrado
+}
+
 // CambiarPlan es solo para tests (todavía no hay pagos).
 func (m *Memoria) CambiarPlan(cuentaID int64, plan Plan) {
 	m.mu.Lock()

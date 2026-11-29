@@ -175,11 +175,18 @@ func (a *arcaSimulado) clientes(t *testing.T) *ClientesArca {
 				`</personaReturn></ns2:getPersona_v2Response></soap:Body></soap:Envelope>`)
 			return
 		}
-		a.pedidos.Add(1)
 		accion := strings.Trim(r.Header.Get("SOAPAction"), `"`)
 		metodo := accion[strings.LastIndex(accion, "/")+1:]
+		// Se cuentan los pedidos de facturación; la consulta de puntos de venta (al cargar el CUIT) no.
+		if metodo != "FEParamGetPtosVenta" {
+			a.pedidos.Add(1)
+		}
 		var resultado string
 		switch metodo {
+		case "FEParamGetPtosVenta":
+			// El 3 habilitado y el 7 bloqueado.
+			resultado = "<ResultGet><PtoVenta><Nro>3</Nro><EmisionTipo>CAE - Monotributo</EmisionTipo><Bloqueado>N</Bloqueado></PtoVenta>" +
+				"<PtoVenta><Nro>7</Nro><EmisionTipo>CAE - Monotributo</EmisionTipo><Bloqueado>S</Bloqueado></PtoVenta></ResultGet>"
 		case "FECompUltimoAutorizado":
 			resultado = fmt.Sprintf("<CbteNro>%d</CbteNro>", a.ultimo.Load())
 		case "FECAESolicitar":

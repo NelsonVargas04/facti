@@ -153,6 +153,11 @@ func (p *Postgres) ActualizarPerfil(ctx context.Context, cuentaID int64, pf Perf
 		where id = $1 returning `+columnasCuenta, cuentaID, pf.Nombre, pf.Domicilio, pf.Condicion, pf.Categoria))
 }
 
+func (p *Postgres) AsignarPuntoVenta(ctx context.Context, cuentaID int64, puntoVenta int) (Cuenta, error) {
+	return scanCuenta(p.pool.QueryRow(ctx, `
+		update facti.cuentas set punto_venta = $2 where id = $1 returning `+columnasCuenta, cuentaID, puntoVenta))
+}
+
 func (p *Postgres) GuardarComprobante(ctx context.Context, cuentaID int64, c *Comprobante) error {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {

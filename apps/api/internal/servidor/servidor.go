@@ -131,6 +131,7 @@ func Nuevo(o Opciones) http.Handler {
 	mux.Handle("GET /cuenta", s.ruta(s.verCuenta))
 	mux.Handle("PUT /cuenta/cuit", s.ruta(s.asignarCuit))
 	mux.Handle("PUT /cuenta/perfil", s.ruta(s.cargarPerfil))
+	mux.Handle("PUT /cuenta/punto-venta", s.ruta(s.asignarPuntoVenta))
 	mux.Handle("GET /resumen", s.ruta(s.verResumen))
 	mux.Handle("GET /comprobantes", s.ruta(s.listarComprobantes))
 	mux.Handle("GET /comprobantes/{id}", s.ruta(s.verComprobante))

@@ -105,6 +105,9 @@ func (s *Servidor) asignarCuit(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	act, err := d.AsignarCuit(r.Context(), c.ID, nuevo, perfil)
+	if err == nil {
+		act = s.elegirPuntoVentaSolo(r.Context(), d, act)
+	}
 	if errors.Is(err, datos.ErrCuitEnUso) {
 		return &errorPedido{estado: http.StatusConflict, codigo: "cuit_en_uso", mensaje: "Ese CUIT ya está asociado a otra cuenta de Facti."}
 	}

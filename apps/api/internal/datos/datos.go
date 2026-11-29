@@ -210,6 +210,9 @@ type Datos interface {
 	// AsignarCuit guarda el CUIT del emisor (y su perfil del padrón). ErrCuitEnUso si ya es de otra cuenta.
 	AsignarCuit(ctx context.Context, cuentaID int64, cuit string, p Perfil) (Cuenta, error)
 	ActualizarPerfil(ctx context.Context, cuentaID int64, p Perfil) (Cuenta, error)
+	// AsignarPuntoVenta guarda el punto de venta Web Services con el que factura la cuenta (cada
+	// usuario tiene los suyos en ARCA).
+	AsignarPuntoVenta(ctx context.Context, cuentaID int64, puntoVenta int) (Cuenta, error)
 
 	// GuardarComprobante guarda el comprobante con sus ítems y crea o actualiza el cliente.
 	// Completa ID, ClienteID y CreadoEn.

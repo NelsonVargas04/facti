@@ -126,6 +126,22 @@ export function cargarPerfil(nombre: string, domicilio: string) {
   return pedir<{ cuenta: Cuenta }>('/cuenta/perfil', { method: 'PUT', body: JSON.stringify({ nombre, domicilio }) });
 }
 
+export interface PuntoVentaArca {
+  numero: number;
+  tipoEmision: string;
+  bloqueado: boolean;
+}
+
+/** Los puntos de venta Web Services del CUIT de la cuenta, según ARCA. */
+export function puntosDeVentaArca() {
+  return pedir<{ puntosVenta: PuntoVentaArca[] }>('/arca/puntos-venta');
+}
+
+/** Elige con qué punto de venta factura la cuenta (tiene que ser uno de los suyos en ARCA). */
+export function asignarPuntoVenta(puntoVenta: number) {
+  return pedir<{ cuenta: Cuenta }>('/cuenta/punto-venta', { method: 'PUT', body: JSON.stringify({ puntoVenta }) });
+}
+
 // ---------- Comprobantes ----------
 
 export type Cobro = '' | 'pendiente' | 'cobrada';

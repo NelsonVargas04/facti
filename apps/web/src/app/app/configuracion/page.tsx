@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cerrarSesion } from '@/lib/sesion';
@@ -8,7 +9,8 @@ import { CargarPerfil } from '@/components/CargarPerfil';
 import { LEGAL } from '@/lib/legal';
 import { Icon, type IconName } from '@/components/Icon';
 import { UsoPlan } from '@/components/UsoPlan';
-import { verCuenta, verEstadoArca } from '@/lib/api';
+import { asignarPuntoVenta, puntosDeVentaArca, verCuenta, verEstadoArca } from '@/lib/api';
+import { Select } from '@/components/Select';
 import { formatearCuit, nombrePropio } from '@/lib/formato';
 import { useApi } from '@/lib/useApi';
 
@@ -36,6 +38,64 @@ function Tarjeta({ titulo, icono, children }: { titulo: string; icono: IconName;
       </h2>
       {children}
     </section>
+  );
+}
+
+const pv4 = (n: number) => String(n).padStart(4, '0');
+
+/**
+ * Punto de venta con el que factura la cuenta: se elige entre los Web Services de su CUIT en ARCA
+ * (cada usuario tiene los suyos). Si ARCA no responde o no tiene ninguno, se explica qué hacer.
+ */
+function PuntoVenta({ actual, pruebas, onCambio }: { actual: number; pruebas: boolean; onCambio: () => void }) {
+  const lista = useApi(puntosDeVentaArca, []);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const habilitados = (lista.dato?.puntosVenta ?? []).filter((p) => !p.bloqueado);
+  const opciones = habilitados.some((p) => p.numero === actual) ? habilitados : [{ numero: actual, tipoEmision: '', bloqueado: false }, ...habilitados];
+
+  async function cambiar(v: string) {
+    const n = Number(v);
+    if (n === actual) return;
+    setGuardando(true);
+    setError(null);
+    const r = await asignarPuntoVenta(n);
+    setGuardando(false);
+    if (r.ok) onCambio();
+    else setError(r.mensaje);
+  }
+
+  return (
+    <div className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex items-center justify-between gap-4">
+        <dt className="flex-none text-base text-texto-tenue">Punto de venta</dt>
+        <dd className="min-w-0">
+          {habilitados.length > 1 || (habilitados.length === 1 && habilitados[0]!.numero !== actual) ? (
+            <span className={`block w-[150px] ${guardando ? 'opacity-60' : ''}`}>
+              <Select
+                ariaLabel="Punto de venta"
+                value={String(actual)}
+                onChange={cambiar}
+                options={opciones.map((p) => ({ value: String(p.numero), label: pv4(p.numero) }))}
+              />
+            </span>
+          ) : (
+            <span className="font-semibold tabular-nums text-texto">{pv4(actual)}</span>
+          )}
+        </dd>
+      </div>
+      {/* En pruebas, el ARCA de homologación no lista puntos de venta pero factura igual: no se avisa. */}
+      {lista.dato && !pruebas && habilitados.length === 0 && (
+        <p className="rounded-[14px] bg-aviso-suave px-4 py-3 text-aviso-texto">
+          En ARCA no tenés puntos de venta para Web Services. Creá uno de tipo <b>"Factura Electrónica – Monotributo – Web Services"</b> en
+          "Administración de puntos de venta y domicilios" y volvé acá.
+        </p>
+      )}
+      {lista.dato && !pruebas && habilitados.length > 0 && !habilitados.some((p) => p.numero === actual) && (
+        <p className="rounded-[14px] bg-aviso-suave px-4 py-3 text-aviso-texto">El {pv4(actual)} no está habilitado en tu ARCA: elegí uno de la lista para poder facturar.</p>
+      )}
+      {error && <p className="text-error">{error}</p>}
+    </div>
   );
 }
 
@@ -141,7 +201,7 @@ export default function Configuracion() {
                     )}
                   </dd>
                 </div>
-                <Fila k="Punto de venta" v={String(c.puntoVenta).padStart(4, '0')} />
+                <PuntoVenta actual={c.puntoVenta} pruebas={pruebas} onCambio={() => cuenta.recargar()} />
                 <Fila k="Entorno" v={arca.dato ? (pruebas ? 'Pruebas' : 'Producción') : ''} />
               </dl>
               {pruebas && <p className="rounded-[14px] bg-fondo px-4 py-3 text-base text-texto-suave">Estás en el entorno de pruebas: las facturas no tienen validez fiscal.</p>}
