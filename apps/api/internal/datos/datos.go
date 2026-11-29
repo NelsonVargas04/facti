@@ -242,6 +242,8 @@ type Datos interface {
 	Pagos
 	// Facturas que se repiten todos los meses.
 	Recurrentes
+	// Lo facturado antes de usar Facti, escrito por el usuario.
+	Previas
 	// Link privado para suscribirse al calendario.
 	Calendario
 	// Métricas globales para el portal de administración.

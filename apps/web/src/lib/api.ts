@@ -142,6 +142,19 @@ export function asignarPuntoVenta(puntoVenta: number) {
   return pedir<{ cuenta: Cuenta }>('/cuenta/punto-venta', { method: 'PUT', body: JSON.stringify({ puntoVenta }) });
 }
 
+/** Lo facturado antes de usar Facti, tal cual lo muestra ARCA en Monotributo. */
+export interface FacturacionPrevia {
+  total: number;
+  desde: string;
+  hasta: string;
+  cargadaEn: string;
+}
+
+/** Guarda lo facturado antes de Facti (con 0 se borra). */
+export function guardarFacturacionPrevia(total: number) {
+  return pedir<{ previa: FacturacionPrevia | null }>('/cuenta/facturacion-previa', { method: 'PUT', body: JSON.stringify({ total }) });
+}
+
 // ---------- Comprobantes ----------
 
 export type Cobro = '' | 'pendiente' | 'cobrada';
@@ -270,6 +283,8 @@ export interface Topes {
   facti: number;
   externo: number;
   externos: { cantidad: number; desde?: string; hasta?: string; ultimaImportacion?: string };
+  /** Lo facturado antes de Facti, escrito por el usuario (null si no lo cargó). */
+  previa: FacturacionPrevia | null;
   analisis: {
     ingresos: number;
     promedio: number;

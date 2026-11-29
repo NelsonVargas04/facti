@@ -3,6 +3,7 @@ import { ResumenPerfil } from '@/components/ResumenPerfil';
 import { Facti } from '@/components/Facti';
 import { Stepper } from '@/components/Stepper';
 import { CopiarCuit } from '@/components/CopiarCuit';
+import { FacturacionPrevia } from '@/components/monotributo/FacturacionPrevia';
 
 import { CUIT_FACTI } from '@/lib/cuitFacti';
 
@@ -98,6 +99,14 @@ export default function AutorizarArca() {
                 </span>
               </div>
             ))}
+          </div>
+
+          {/* ARCA no da por web service lo facturado desde su web: se carga una sola vez, en esta misma visita. */}
+          <div className="flex flex-col gap-3 rounded-[18px] bg-fondo p-5">
+            <p className="text-base text-texto-suave">
+              Ya que estás en ARCA: así Facti sabe cuánto llevás facturado y cuánto te falta para el tope. Se hace <strong className="text-texto">una sola vez</strong>; lo que factures con Facti se suma solo.
+            </p>
+            <FacturacionPrevia preguntar />
           </div>
 
           <div className="flex flex-wrap gap-3">

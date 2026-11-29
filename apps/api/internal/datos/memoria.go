@@ -27,7 +27,9 @@ type Memoria struct {
 	ultimaRecurrente int64
 	// link privado del calendario, por cuenta
 	tokensCal map[int64]string
-	ahora     func() time.Time
+	// lo facturado antes de Facti, por cuenta
+	previas map[int64]FacturacionPrevia
+	ahora   func() time.Time
 }
 
 type delaCuenta[T any] struct {
