@@ -31,7 +31,11 @@ func (s *Servidor) elegirPuntoVentaSolo(ctx context.Context, d datos.Datos, c da
 	if err != nil {
 		return c
 	}
-	pv, err := cl.WsfeDe(c.Cuit).PuntosDeVenta(ctx)
+	w, err := cl.WsfeDeCuenta(ctx, d, c)
+	if err != nil {
+		return c
+	}
+	pv, err := w.PuntosDeVenta(ctx)
 	if err != nil {
 		return c
 	}
@@ -55,7 +59,11 @@ func (s *Servidor) asignarPuntoVenta(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return err
 	}
-	pv, err := cl.WsfeDe(c.Cuit).PuntosDeVenta(r.Context())
+	wsfe, err := cl.WsfeDeCuenta(r.Context(), d, c)
+	if err != nil {
+		return err
+	}
+	pv, err := wsfe.PuntosDeVenta(r.Context())
 	if err != nil {
 		return err
 	}

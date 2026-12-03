@@ -37,6 +37,12 @@ type Config struct {
 	CertPEM  string
 	KeyPEM   string
 	CacheDir string
+	// Clave (32 bytes en base64) para cifrar la clave privada del certificado de cada usuario.
+	// Si no está, se deriva de la clave del certificado de Facti (ARCA_KEY_*).
+	ClaveCertificados string
+	// Delegacion: los CUIT sin certificado propio facturan con el certificado de Facti, como
+	// representante (modo anterior). Por defecto no: cada usuario carga su propio certificado.
+	Delegacion bool
 
 	// Mercado Pago (cobro de Facti Pro). Sin token, la pantalla de pagos queda en vista previa.
 	MPAccessToken   string
@@ -87,6 +93,8 @@ func Cargar() Config {
 			c.OrigenesWeb = append(c.OrigenesWeb, o)
 		}
 	}
+	c.ClaveCertificados = strings.TrimSpace(os.Getenv("FACTI_CLAVE_CERTIFICADOS"))
+	c.Delegacion = strings.TrimSpace(os.Getenv("ARCA_DELEGACION")) == "1"
 	c.MPAccessToken = strings.TrimSpace(os.Getenv("MP_ACCESS_TOKEN"))
 	c.MPWebhookSecret = strings.TrimSpace(os.Getenv("MP_WEBHOOK_SECRET"))
 	c.CronSecret = strings.TrimSpace(os.Getenv("CRON_SECRET"))

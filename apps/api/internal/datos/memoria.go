@@ -29,7 +29,9 @@ type Memoria struct {
 	tokensCal map[int64]string
 	// lo facturado antes de Facti, por cuenta
 	previas map[int64]FacturacionPrevia
-	ahora   func() time.Time
+	// certificado de ARCA propio, por cuenta
+	certificados map[int64]Certificado
+	ahora        func() time.Time
 }
 
 type delaCuenta[T any] struct {

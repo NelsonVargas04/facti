@@ -215,7 +215,9 @@ func (a *arcaSimulado) clientes(t *testing.T) *ClientesArca {
 		Entorno: arca.Homologacion, CuitCertificado: "20111111112", CacheDir: dir,
 		Endpoints: &arca.Endpoints{WSFE: srv.URL, Padron: srv.URL + "/padron"},
 	}
-	return &ClientesArca{Cfg: cfg, Tickets: arca.NuevaCacheTickets(cfg)}
+	// Con delegación: los tests de varios usuarios facturan con el certificado de Facti.
+	// certificados_test.go la apaga para probar el certificado propio de cada cuenta.
+	return &ClientesArca{Cfg: cfg, Tickets: arca.NuevaCacheTickets(cfg), Delegacion: true, ClaveCertificados: make([]byte, 32)}
 }
 
 type entorno struct {

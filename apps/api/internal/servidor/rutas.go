@@ -77,11 +77,15 @@ func (s *Servidor) emisor(r *http.Request) (datos.Datos, datos.Cuenta, *Clientes
 }
 
 func (s *Servidor) arcaPuntosVenta(w http.ResponseWriter, r *http.Request) error {
-	_, c, cl, err := s.emisor(r)
+	d, c, cl, err := s.emisor(r)
 	if err != nil {
 		return err
 	}
-	pv, err := cl.WsfeDe(c.Cuit).PuntosDeVenta(r.Context())
+	wsfe, err := cl.WsfeDeCuenta(r.Context(), d, c)
+	if err != nil {
+		return err
+	}
+	pv, err := wsfe.PuntosDeVenta(r.Context())
 	if err != nil {
 		return err
 	}
@@ -94,11 +98,15 @@ func (s *Servidor) arcaCondicionesIva(w http.ResponseWriter, r *http.Request) er
 	if clase != "" && clase != "A" && clase != "B" && clase != "C" && clase != "M" {
 		return pedidoInvalido("clase_invalida", "La clase de comprobante tiene que ser A, B, C o M.")
 	}
-	_, c, cl, err := s.emisor(r)
+	d, c, cl, err := s.emisor(r)
 	if err != nil {
 		return err
 	}
-	condiciones, err := cl.WsfeDe(c.Cuit).CondicionesIvaReceptor(r.Context(), clase)
+	wsfe, err := cl.WsfeDeCuenta(r.Context(), d, c)
+	if err != nil {
+		return err
+	}
+	condiciones, err := wsfe.CondicionesIvaReceptor(r.Context(), clase)
 	if err != nil {
 		return err
 	}
@@ -322,7 +330,11 @@ func (s *Servidor) emitirTipoC(ctx context.Context, d datos.Datos, cuenta datos.
 
 	pv := cuenta.PuntoVenta
 	rec := body.Receptor
-	res, err := cl.WsfeDe(cuenta.Cuit).Emitir(ctx, arca.NuevoComprobante{
+	wsfe, err := cl.WsfeDeCuenta(ctx, d, cuenta)
+	if err != nil {
+		return facturaEmitida{}, err
+	}
+	res, err := wsfe.Emitir(ctx, arca.NuevoComprobante{
 		PuntoVenta:             pv,
 		Tipo:                   tipo,
 		Concepto:               body.Concepto,

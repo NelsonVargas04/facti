@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ALTO, ANCHO, Escenario, duracionTotal } from '@/components/guia/RecorridoArca';
-import { CUIT_FACTI } from '@/lib/cuitFacti';
+import { ALTO, ANCHO } from '@/components/guia/RecorridoArca';
+
+// Modo grabación de las guías (?grabar=1): el script de grabación mueve el tiempo con window.__irA(t).
+declare global {
+  interface Window {
+    __irA?: (t: number) => Promise<void>;
+    __duracion?: number;
+  }
+}
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
-/** Reproductor de la guía "Conectá Facti con ARCA". */
-export function ReproductorArca() {
-  return <Reproductor total={duracionTotal(CUIT_FACTI)} cuadro={(t) => <Escenario t={t} cuitFacti={CUIT_FACTI} />} />;
-}
 
 /** Reproductor de cualquier guía: se adapta al ancho, con play/pausa, barra para adelantar y velocidad. */
 export function Reproductor({ total, cuadro }: { total: number; cuadro: (t: number) => ReactNode }) {

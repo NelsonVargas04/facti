@@ -142,6 +142,27 @@ export function asignarPuntoVenta(puntoVenta: number) {
   return pedir<{ cuenta: Cuenta }>('/cuenta/punto-venta', { method: 'PUT', body: JSON.stringify({ puntoVenta }) });
 }
 
+/** Certificado de ARCA propio de la cuenta: con él Facti factura sin ser representante de nadie. */
+export interface EstadoCertificado {
+  estado: 'sin_pedido' | 'pedido' | 'listo' | 'vencido';
+  alias: string;
+  vence?: string;
+}
+
+export function verCertificado() {
+  return pedir<EstadoCertificado>('/cuenta/certificado');
+}
+
+/** Arma (o repite) el pedido de certificado (CSR) para subir en ARCA. */
+export function pedirCertificado() {
+  return pedir<{ pedido: string; archivo: string; alias: string }>('/cuenta/certificado/pedido', { method: 'POST' });
+}
+
+/** Sube el certificado que devolvió ARCA (texto PEM o el archivo en base64). */
+export function subirCertificado(certificado: string) {
+  return pedir<EstadoCertificado>('/cuenta/certificado', { method: 'PUT', body: JSON.stringify({ certificado }) });
+}
+
 /** Lo facturado antes de usar Facti, tal cual lo muestra ARCA en Monotributo. */
 export interface FacturacionPrevia {
   total: number;

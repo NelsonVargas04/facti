@@ -34,7 +34,7 @@ No es ARCA ni un organismo oficial, y no reemplaza a un contador.
 CAEA de contingencia, FCE MiPyME (WSFECred), constatación de comprobantes (WSCDC), Ventanilla Electrónica, importar "Mis Comprobantes" (CSV).
 
 ## Reglas que no se rompen
-- **Nunca** pedir ni guardar la clave fiscal del usuario. Se usa la delegación del web service al CUIT de Facti (Administrador de Relaciones de Clave Fiscal).
+- **Nunca** pedir ni guardar la clave fiscal del usuario. Cada usuario crea en ARCA un certificado propio con el pedido (CSR) que arma Facti y lo autoriza a los web services como "Computador fiscal"; Facti guarda la clave cifrada y no es representante de nadie.
 - Certificados y claves privadas fuera del repo (en producción, en un gestor de secretos).
 - El WSAA no entrega un ticket nuevo si hay uno vigente: persistir los tickets de acceso.
 - Emitir de a uno por punto de venta y tipo; ante un corte de red, consultar con FECompConsultar antes de reintentar.

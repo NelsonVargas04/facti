@@ -247,6 +247,8 @@ type Datos interface {
 	Recurrentes
 	// Lo facturado antes de usar Facti, escrito por el usuario.
 	Previas
+	// Certificado de ARCA propio de cada cuenta.
+	Certificados
 	// Link privado para suscribirse al calendario.
 	Calendario
 	// Métricas globales para el portal de administración.

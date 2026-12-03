@@ -1,4 +1,4 @@
-const PASOS = ['Tu perfil', 'Clave fiscal', 'Autorizar en ARCA', 'Punto de venta', '¡Listo!'];
+const PASOS = ['Tu perfil', 'Clave fiscal', 'Conectar ARCA', 'Punto de venta', '¡Listo!'];
 
 function Check() {
   return (

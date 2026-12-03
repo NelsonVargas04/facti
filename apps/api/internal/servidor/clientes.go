@@ -28,8 +28,16 @@ type ClientesArca struct {
 	CuitEmisor string
 	PuntoVenta int
 
+	// Delegacion: un CUIT sin certificado propio factura con el de Facti (como representante).
+	// Apagado en producción: cada usuario carga su propio certificado.
+	Delegacion bool
+	// ClaveCertificados cifra la clave privada del certificado de cada usuario (AES-256).
+	ClaveCertificados []byte
+
 	mu    sync.Mutex
 	wsfes map[string]*arca.Wsfe
+	// clientes con el certificado propio de cada cuenta, por CUIT y certificado
+	propios map[string]*arca.Wsfe
 }
 
 // WsfeDe devuelve el cliente de WSFEv1 para un CUIT representado. Se reusa siempre el mismo por CUIT,
@@ -123,7 +131,11 @@ func construir(c config.Config, compartido almacenYCandado) (*ClientesArca, erro
 		cfg.Candado = compartido
 	}
 	tickets := arca.NuevaCacheTickets(cfg)
-	cl := &ClientesArca{Cfg: cfg, Tickets: tickets, CuitEmisor: c.CuitEmisor, PuntoVenta: c.PuntoVenta}
+	cl := &ClientesArca{Cfg: cfg, Tickets: tickets, CuitEmisor: c.CuitEmisor, PuntoVenta: c.PuntoVenta, Delegacion: c.Delegacion}
+	cl.ClaveCertificados, err = claveCertificados(c.ClaveCertificados, key)
+	if err != nil {
+		return nil, err
+	}
 	if c.CuitEmisor != "" {
 		cl.Wsfe = arca.NuevoWsfe(cfg, tickets, c.CuitEmisor)
 	}
