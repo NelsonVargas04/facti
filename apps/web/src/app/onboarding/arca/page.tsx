@@ -19,6 +19,27 @@ export default function AutorizarArca() {
             </p>
           </div>
 
+          {/* Video con los pasos, lento y con subtítulos. Se graba con apps/web/scripts/grabar-guia-arca.mjs. */}
+          <div className="flex flex-col gap-2">
+            <video
+              controls
+              preload="metadata"
+              playsInline
+              className="aspect-video w-full rounded-[18px] bg-[#0F1330] shadow-tarjeta"
+              src="/videos/conectar-arca.mp4"
+              poster="/videos/conectar-arca.jpg"
+            >
+              Tu navegador no puede mostrar el video. <a href="/guias/conectar-arca">Mirá la guía paso a paso</a>.
+            </video>
+            <p className="text-base text-texto-tenue">
+              Mirá el video paso a paso. También está la{' '}
+              <a href="/guias/conectar-arca" target="_blank" rel="noopener noreferrer" className="font-semibold text-primario-oscuro underline-offset-2 hover:underline">
+                guía interactiva
+              </a>
+              , que podés pausar y ver más lenta.
+            </p>
+          </div>
+
           <ConectarArca />
 
           {/* ARCA no da por web service lo facturado desde su web: se carga una sola vez, en esta misma visita. */}
