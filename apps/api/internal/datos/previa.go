@@ -18,6 +18,16 @@ type FacturacionPrevia struct {
 	CargadaEn time.Time `json:"cargadaEn"`
 }
 
+// InicioPeriodoArca es desde cuándo cuenta ARCA lo facturado en el panel de Monotributo: los 12
+// meses que cierran con el semestre en curso (para recategorizar en enero cuenta enero a diciembre;
+// en julio, julio del año anterior a junio). Así lo muestra ARCA: "01/01/2026 al 23/12/2026".
+func InicioPeriodoArca(dia time.Time) string {
+	if dia.Month() >= time.July {
+		return time.Date(dia.Year(), time.January, 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+	}
+	return time.Date(dia.Year()-1, time.July, 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+}
+
 // PorMes reparte el total parejo entre los meses del período (AAAA-MM → pesos).
 func (f FacturacionPrevia) PorMes() map[string]float64 {
 	meses := mesesEntre(f.Desde, f.Hasta)

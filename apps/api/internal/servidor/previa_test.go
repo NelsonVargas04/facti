@@ -23,8 +23,15 @@ func TestFacturacionPrevia(t *testing.T) {
 	if len(porMes) != 12 {
 		t.Fatalf("meses: %v", porMes)
 	}
-	if m, _ := porMes[0].(map[string]any); m["externo"] != 1000000.0 {
-		t.Errorf("repartido parejo: %v", porMes[0])
+	// Hoy es 22/10/2026: ARCA cuenta desde el 01/01, así que se reparte en 10 meses (enero a octubre).
+	if m, _ := porMes[0].(map[string]any); m["externo"] != 0.0 {
+		t.Errorf("noviembre 2025 queda afuera: %v", porMes[0])
+	}
+	if m, _ := porMes[2].(map[string]any); m["mes"] != "2026-01" || m["externo"] != 1200000.0 {
+		t.Errorf("repartido parejo desde enero: %v", porMes[2])
+	}
+	if p["desde"] != "2026-01-01" {
+		t.Errorf("desde: %v", p["desde"])
 	}
 	_, j = e.pedir(t, "GET", "/resumen", "")
 	if u, _ := j["ultimos12Meses"].(map[string]any); u["facturado"] != 12000000.0 {

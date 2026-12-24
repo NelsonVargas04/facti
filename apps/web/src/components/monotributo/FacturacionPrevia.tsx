@@ -59,17 +59,33 @@ export function FacturacionPrevia({ previa, preguntar = false, onGuardado }: { p
   }
 
   if (actual && !editando) {
+    const dias = actual.cargadaEn ? Math.floor((Date.now() - new Date(actual.cargadaEn).getTime()) / 86_400_000) : 0;
+    const viejo = dias > 30;
     return (
-      <div role="status" className="aparece flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-exito-suave px-4 py-3 text-exito-texto">
-        <span className="flex min-w-0 items-start gap-2">
-          <Icon name="check-circulo" size={20} className="mt-0.5 flex-none" />
-          <span>
-            Antes de Facti facturaste <strong className="tabular-nums">{pesos(actual.total)}</strong>
-            {actual.cargadaEn ? ` (lo cargaste el ${fecha(actual.cargadaEn.slice(0, 10))})` : ''}. Ya lo sumamos a tu tope.
+      <div
+        role="status"
+        className={`aparece flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[14px] px-5 py-4 ${viejo ? 'bg-aviso-suave text-aviso-texto' : 'bg-exito-suave text-exito-texto'}`}
+      >
+        <span className="flex min-w-0 flex-[1_1_320px] items-start gap-3">
+          <Icon name={viejo ? 'alerta' : 'check-circulo'} size={20} className="mt-1 flex-none" />
+          <span className="flex flex-col gap-1 leading-snug">
+            <span>
+              Según ARCA facturaste <strong className="tabular-nums">{pesos(actual.total)}</strong>
+              {actual.cargadaEn ? `, al ${fecha(actual.cargadaEn.slice(0, 10))}` : ''}. Ya lo sumamos a tu tope.
+            </span>
+            {viejo && <span>Lo cargaste hace {dias} días. Si facturaste en la web de ARCA desde entonces, actualizalo.</span>}
           </span>
         </span>
-        <button type="button" onClick={() => setEditando(true)} className="font-bold underline-offset-2 hover:underline">
-          Cambiar
+        <button
+          type="button"
+          onClick={() => {
+            setValor('');
+            setEditando(true);
+          }}
+          className={`${pildora} ${viejo ? 'border-primario bg-primario text-white' : 'border-exito-texto/30 bg-white text-exito-texto'}`}
+        >
+          <Icon name="editar" size={18} />
+          Actualizar
         </button>
       </div>
     );
@@ -102,7 +118,7 @@ export function FacturacionPrevia({ previa, preguntar = false, onGuardado }: { p
         <div className="aparece flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 min-[620px]:grid-cols-[minmax(0,1fr)_auto] min-[620px]:items-center">
             <p className="text-texto-suave">
-              Escribí cuánto facturaste en los últimos 12 meses. Lo ves en ARCA, en <b className="text-texto">Monotributo</b>, donde dice <b className="text-texto">Comprobantes emitidos</b>. También te lo puede pasar tu contador.
+              Copiá el número tal cual figura en ARCA, en <b className="text-texto">Monotributo</b>, donde dice <b className="text-texto">Comprobantes emitidos</b>. Si ya facturaste con Facti, no lo restes: lo descontamos solos.
             </p>
             <DondeEsta />
           </div>

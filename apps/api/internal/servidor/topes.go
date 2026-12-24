@@ -75,9 +75,23 @@ func (s *Servidor) ingresos12(r *http.Request, d datos.Datos, cuentaID int64) ([
 		return nil, "", &BaseDatosError{Mensaje: err.Error()}
 	}
 	if prev != nil {
+		// El número de ARCA incluye lo que ya se facturó con Facti en ese período: se descuenta para
+		// no contarlo dos veces.
+		factiAntes, err := d.IngresosPorMes(r.Context(), cuentaID, prev.Desde, prev.Hasta)
+		if err != nil {
+			return nil, "", &BaseDatosError{Mensaje: err.Error()}
+		}
+		var yaEnFacti float64
+		for _, x := range factiAntes {
+			yaEnFacti += x.Facti
+		}
+		escala := 0.0
+		if prev.Total > yaEnFacti && prev.Total > 0 {
+			escala = (prev.Total - yaEnFacti) / prev.Total
+		}
 		porMes := prev.PorMes()
 		for i := range m {
-			m[i].Externo += porMes[m[i].Mes]
+			m[i].Externo += porMes[m[i].Mes] * escala
 		}
 	}
 	return m, ini.Format("2006-01-02"), nil
@@ -137,12 +151,12 @@ func (s *Servidor) guardarFacturacionPrevia(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		return err
 	}
-	// Es lo que ARCA muestra hasta ayer, de los últimos 12 meses.
+	// Es lo que ARCA muestra en "Comprobantes emitidos" hasta ayer: desde el inicio del período de
+	// recategorización en curso (01/01 o 01/07), no desde hace 12 meses.
 	ahora := s.ahora().In(arca.HoraArgentina)
-	ini := time.Date(ahora.Year(), ahora.Month(), 1, 0, 0, 0, 0, arca.HoraArgentina).AddDate(0, -11, 0)
 	f := datos.FacturacionPrevia{
 		Total: math.Round(*body.Total*100) / 100,
-		Desde: ini.Format("2006-01-02"),
+		Desde: datos.InicioPeriodoArca(ahora.AddDate(0, 0, -1)),
 		Hasta: ahora.AddDate(0, 0, -1).Format("2006-01-02"),
 	}
 	if f.Hasta < f.Desde {

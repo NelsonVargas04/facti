@@ -242,3 +242,16 @@ func probarContrato(t *testing.T, d Datos) {
 		t.Errorf("solicitud sin sesión: %v", err)
 	}
 }
+
+func TestInicioPeriodoArca(t *testing.T) {
+	casos := map[string]string{
+		"2026-12-23": "2026-01-01", "2026-07-01": "2026-01-01", "2026-11-28": "2026-01-01",
+		"2026-06-30": "2025-07-01", "2027-01-05": "2026-07-01",
+	}
+	for dia, want := range casos {
+		d, _ := time.Parse("2006-01-02", dia)
+		if got := InicioPeriodoArca(d); got != want {
+			t.Errorf("%s: %s, quería %s", dia, got, want)
+		}
+	}
+}
