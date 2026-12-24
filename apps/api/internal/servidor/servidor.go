@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"facti/api/internal/arca"
@@ -43,6 +44,9 @@ type Servidor struct {
 	adminToken string
 	version    string
 	inicio     time.Time
+	// supabaseURL y activa: el ping diario que evita que Supabase pause el proyecto.
+	supabaseURL string
+	activa      mantenerActiva
 }
 
 // Opciones para construir el servidor.
@@ -75,6 +79,8 @@ type Opciones struct {
 	AdminToken string
 	// Version que informa el reporte de administración (por ejemplo, el commit desplegado).
 	Version string
+	// SupabaseURL: la URL del proyecto, para el ping diario de GET /mantener-activa.
+	SupabaseURL string
 }
 
 // Nuevo devuelve el http.Handler con todas las rutas.
@@ -87,6 +93,7 @@ func Nuevo(o Opciones) http.Handler {
 		mp:                o.MercadoPago, mpSecreto: o.MPWebhookSecret, cotizador: o.Cotizador,
 		precioProUSD: o.PrecioProUSD, webURL: o.WebURL, cronSecreto: o.CronSecret,
 		adminToken: o.AdminToken, version: o.Version, inicio: time.Now(),
+		supabaseURL: strings.TrimRight(o.SupabaseURL, "/"),
 	}
 	if s.precioProUSD == 0 {
 		s.precioProUSD = 10
@@ -114,6 +121,8 @@ func Nuevo(o Opciones) http.Handler {
 	// Rutas que no tocan ARCA: sirven para saber que el server está vivo.
 	mux.HandleFunc("GET /{$}", s.raiz)
 	mux.HandleFunc("GET /salud", s.salud)
+	// Ping diario para que el plan gratis de Supabase no pause el proyecto (sin sesión, sin datos).
+	mux.HandleFunc("GET /mantener-activa", s.mantenerActiva)
 	// Estado de ARCA: no necesita sesión. Si falta configuración, responde 503.
 	mux.Handle("GET /arca/estado", s.ruta(s.arcaEstado))
 	// Botón de arrepentimiento y de baja: sin sesión (Disposición 954/2025).

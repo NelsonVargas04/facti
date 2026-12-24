@@ -88,6 +88,7 @@ func Armar(log *slog.Logger, conDemo bool) (http.Handler, config.Config, error) 
 		CronSecret:      cfg.CronSecret,
 		AdminToken:      cfg.AdminReportToken,
 		Version:         cfg.Version,
+		SupabaseURL:     cfg.SupabaseURL,
 	})
 	return h, cfg, nil
 }

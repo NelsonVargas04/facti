@@ -56,6 +56,12 @@ func Conectar(ctx context.Context, databaseURL string) (*Postgres, error) {
 
 func (p *Postgres) Cerrar() { p.pool.Close() }
 
+// Ping hace una consulta mínima (la usa el cron que evita que Supabase pause el proyecto).
+func (p *Postgres) Ping(ctx context.Context) error {
+	_, err := p.pool.Exec(ctx, "select 1")
+	return err
+}
+
 // migrar aplica en orden los archivos de migraciones/ que todavía no se aplicaron.
 func (p *Postgres) migrar(ctx context.Context) error {
 	archivos, err := fs.Glob(migraciones, "migraciones/*.sql")
