@@ -99,7 +99,7 @@ export function ComprobanteC({ datos }: { datos: DatosComprobanteC }) {
         padding: 40,
         background: '#fff',
         color: linea,
-        fontFamily: "var(--font-jakarta), 'Plus Jakarta Sans', 'Segoe UI', sans-serif",
+        fontFamily: "var(--font-figtree), 'Figtree', 'Segoe UI', sans-serif",
         fontSize: 12,
         lineHeight: 1.45,
         display: 'flex',

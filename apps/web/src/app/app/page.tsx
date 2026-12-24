@@ -30,8 +30,8 @@ function EstadoArca({ estado }: { estado: keyof typeof ESTADOS_ARCA }) {
         <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-[14px] ${e.tono}`}>
           <Icon name="arca" size={22} />
         </span>
-        <div className="flex min-w-0 flex-col">
-          <h2 className="text-[17px] font-bold leading-tight">Conexión con ARCA</h2>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-[18px] font-bold leading-tight">Conexión con ARCA</h2>
           <span className="flex items-center gap-1.5 whitespace-nowrap text-base text-texto-suave">
             <span className={`h-2 w-2 flex-none rounded-full ${e.punto}`} />
             {e.texto}
@@ -77,7 +77,7 @@ export default function Inicio() {
         { label: `Facturado en ${mes}`, valor: r.delMes.facturado, nota: plural(r.delMes.emitidos, 'comprobante emitido', 'comprobantes emitidos'), href: '/app/facturas' },
         { label: 'Por cobrar', valor: r.porCobrar.total, nota: plural(r.porCobrar.facturas, 'factura pendiente', 'facturas pendientes'), href: '/app/cobros' },
         { label: `Cobrado en ${mes}`, valor: r.delMes.cobrado, nota: plural(r.delMes.cobradas, 'factura cobrada', 'facturas cobradas'), href: '/app/cobros' },
-        { label: 'Últimos 12 meses', valor: r.ultimos12Meses.facturado, nota: 'Lo que cuenta para tu categoría', href: '/app/monotributo/pagos' },
+        { label: 'Últimos 12 meses', valor: r.ultimos12Meses.facturado, nota: 'Para tu categoría', href: '/app/monotributo/pagos' },
       ]
     : [];
 
@@ -91,11 +91,11 @@ export default function Inicio() {
         </div>
         {r && (
           <div className="entra flex w-full items-center gap-1 sm:w-auto">
-            <div className="f-pop flex-1 rounded-[20px] bg-white px-4 py-3 text-base font-semibold shadow-[0_8px_20px_rgba(21,25,58,0.08)] sm:max-w-[300px] sm:flex-none sm:rounded-[20px_20px_6px_20px]">
+            <div className="f-pop flex-1 rounded-[20px] bg-white px-4 py-3 text-base font-semibold shadow-[0_8px_20px_rgba(21,25,58,0.08)] sm:max-w-[380px] sm:flex-none sm:rounded-[20px_20px_6px_20px]">
               {r.delMes.emitidos === 0 && pendientes === 0 ? (
-                <>Todavía no emitiste facturas este mes. <Link href="/app/facturas/nueva" className="text-primario-oscuro underline">¿Hacemos la primera?</Link></>
+                <>Todavía no emitiste facturas este mes. <Link href="/app/facturas/nueva" className="whitespace-nowrap text-primario-oscuro underline">¿Hacemos la primera?</Link></>
               ) : pendientes > 0 ? (
-                <>Tenés <strong>{plural(pendientes, 'factura por cobrar', 'facturas por cobrar')}</strong>. <Link href="/app/cobros" className="text-primario-oscuro underline">Ver cobros</Link></>
+                <>Tenés <strong>{plural(pendientes, 'factura por cobrar', 'facturas por cobrar')}</strong>. <Link href="/app/cobros" className="whitespace-nowrap text-primario-oscuro underline">Ver cobros</Link></>
               ) : (
                 <>¡Tenés todo cobrado! Buen trabajo.</>
               )}
@@ -150,14 +150,14 @@ export default function Inicio() {
 
       {/* Stat cards */}
       {(r || resumen.estado === 'cargando') && (
-        <div className={`grid grid-cols-2 gap-3 sm:gap-[18px] xl:grid-cols-4 ${r ? 'cascada' : ''}`}>
+        <div className={`grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4 ${r ? 'cascada' : ''}`}>
           {r
             ? stats.map((s) => (
                 // Cada tarjeta lleva a su pantalla: reemplaza la fila de botones "Ver cobros / Ver clientes".
                 <Link
                   key={s.label}
                   href={s.href}
-                  className="card-hover group row-span-3 grid grid-rows-subgrid content-start gap-y-1.5 rounded-tarjeta bg-superficie px-4 py-4 shadow-tarjeta sm:px-6 sm:py-[22px] outline-none focus-visible:ring-2 focus-visible:ring-primario"
+                  className="card-hover group row-span-3 grid grid-rows-subgrid content-start gap-y-2 rounded-tarjeta bg-superficie px-4 py-4 shadow-tarjeta sm:px-6 sm:py-[22px] outline-none focus-visible:ring-2 focus-visible:ring-primario"
                 >
                   <span className="flex items-start justify-between gap-2 text-base font-semibold text-texto-tenue">
                     <span className="min-w-0">{s.label}</span>
@@ -180,10 +180,10 @@ export default function Inicio() {
       )}
 
       {/* Tabla + aside */}
-      <div style={{ animationDelay: '90ms' }} className="aparece flex flex-wrap items-start gap-[22px]">
+      <div style={{ animationDelay: '90ms' }} className="aparece flex flex-wrap items-start gap-5">
         <section className="min-w-0 flex-[999_1_560px] rounded-tarjeta bg-superficie p-6 shadow-tarjeta">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[22px] font-bold">Últimas facturas</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[20px] font-bold">Últimas facturas</h2>
             <Link href="/app/facturas" className="font-bold text-primario-oscuro">Ver todas</Link>
           </div>
           {!r ? (
@@ -203,7 +203,7 @@ export default function Inicio() {
           )}
         </section>
 
-        <aside className="flex min-w-0 flex-1 basis-[280px] flex-col gap-[18px]">
+        <aside className="flex min-w-0 flex-1 basis-[280px] flex-col gap-5">
           {r ? (
             <div className="entra" style={{ '--i': 2 } as React.CSSProperties}>
               <UsoPlan plan={r.plan} />

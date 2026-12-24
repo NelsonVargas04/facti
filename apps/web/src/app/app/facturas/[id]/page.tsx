@@ -119,7 +119,7 @@ export default function DetalleFactura() {
         </div>
 
         {/* Datos (secundario) */}
-        <aside style={{ animationDelay: '40ms' }} className="aparece order-2 flex min-w-0 flex-1 basis-[280px] flex-col gap-[18px]">
+        <aside style={{ animationDelay: '40ms' }} className="aparece order-2 flex min-w-0 flex-1 basis-[280px] flex-col gap-5">
           <div className="flex flex-col gap-3 rounded-tarjeta bg-superficie p-6 shadow-tarjeta">
             <h2 className="text-[18px] font-bold">Datos del comprobante</h2>
             {(

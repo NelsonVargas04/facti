@@ -45,12 +45,12 @@ export default function Clientes() {
 
       {/* Stats */}
       {lista.dato && !qDemorado && (
-        <div className="cascada grid grid-cols-2 gap-3 sm:gap-[18px]">
-          <div className="row-span-3 grid grid-rows-subgrid content-start gap-y-1 rounded-tarjeta bg-superficie px-4 py-4 shadow-tarjeta sm:px-6 sm:py-5">
+        <div className="cascada grid grid-cols-2 gap-3 sm:gap-5">
+          <div className="row-span-3 grid grid-rows-subgrid content-start gap-y-2 rounded-tarjeta bg-superficie px-4 py-4 shadow-tarjeta sm:px-6 sm:py-5">
             <span className="text-base font-semibold text-texto-tenue">Clientes</span>
             <span className="self-end font-display text-[22px] font-semibold leading-tight tabular-nums sm:text-[30px]"><Numero valor={clientes.length} formato={String} /></span>
           </div>
-          <div className="row-span-3 grid grid-rows-subgrid content-start gap-y-1 rounded-tarjeta bg-superficie px-4 py-4 shadow-tarjeta sm:px-6 sm:py-5">
+          <div className="row-span-3 grid grid-rows-subgrid content-start gap-y-2 rounded-tarjeta bg-superficie px-4 py-4 shadow-tarjeta sm:px-6 sm:py-5">
             <span className="text-base font-semibold text-texto-tenue">Comprobantes emitidos</span>
             <span className="self-end font-display text-[22px] font-semibold leading-tight tabular-nums sm:text-[30px]"><Numero valor={totalComprobantes} formato={String} /></span>
           </div>
@@ -74,7 +74,7 @@ export default function Clientes() {
               {visibles.map((c) => {
                 const nombre = c.nombre ? nombrePropio(c.nombre) : formatearCuit(c.docNro);
                 return (
-                  <li key={c.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-4">
+                  <li key={c.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-4">
                     <span aria-hidden="true" className="row-span-2 flex h-11 w-11 items-center justify-center rounded-[14px] bg-primario-suave font-bold text-primario-oscuro">
                       {iniciales(nombre)}
                     </span>
@@ -118,7 +118,7 @@ export default function Clientes() {
                     <td className={`${td} whitespace-nowrap`}>
                       <span className="block font-semibold">{c.nombre ? nombrePropio(c.nombre) : formatearCuit(c.docNro)}</span>
                       {/* Documento debajo del nombre: una columna menos y todo entra en una línea. */}
-                      <span className="block text-base tabular-nums text-texto-tenue">
+                      <span className="mt-0.5 block text-base tabular-nums text-texto-tenue">
                         {DOC[c.docTipo] ?? 'Doc.'} {c.docTipo === 96 ? c.docNro : formatearCuit(c.docNro)}
                         {c.ultimo && <> · última {fecha(c.ultimo)}</>}
                       </span>

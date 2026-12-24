@@ -828,7 +828,7 @@ function FormularioFactura() {
         </div>
 
         {/* Aside: resumen */}
-        <aside className="flex min-w-0 flex-1 basis-[320px] flex-col gap-[18px]">
+        <aside className="flex min-w-0 flex-1 basis-[320px] flex-col gap-5">
           <div className="flex flex-col gap-3.5 rounded-tarjeta bg-superficie p-7 shadow-tarjeta">
             <h2 className="text-[20px] font-bold">Resumen</h2>
             {iva && tipo !== 'B' ? (

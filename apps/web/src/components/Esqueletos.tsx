@@ -27,7 +27,7 @@ export function EsqueletoListado({ conResumen = false, boton = false }: { conRes
     <>
       <EsqueletoTitulo boton={boton} />
       {conResumen && (
-        <div className="grid grid-cols-2 gap-3 sm:gap-[18px]">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5">
           <Tarjeta alto="h-[112px]" />
           <Tarjeta alto="h-[112px]" />
         </div>

@@ -27,7 +27,7 @@ export function Uso({ label, usadas, limite }: { label: string; usadas: number; 
   }, [pct]);
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2 text-base">
         <span className="font-semibold">{label}</span>
         <span className={`font-bold ${bajo ? 'text-[#B4232B]' : 'text-texto-suave'}`}>
@@ -78,9 +78,9 @@ export function UsoPlan({ plan }: { plan: Plan }) {
   const a = agotados(plan);
   const esPro = plan.nombre === 'pro';
   return (
-    <div className="flex flex-col gap-4 rounded-tarjeta bg-superficie p-[22px] shadow-tarjeta">
+    <div className="flex flex-col gap-5 rounded-tarjeta bg-superficie p-6 shadow-tarjeta">
       <div className="flex items-center justify-between">
-        <h2 className="text-[18px] font-bold">Tu plan</h2>
+        <h2 className="text-[20px] font-bold">Tu plan</h2>
         <span className="rounded-full bg-primario-suave px-2.5 py-1 text-base font-bold text-primario-oscuro">{NOMBRE_PLAN[plan.nombre]}</span>
       </div>
       <Uso label="Facturas A, B y C" usadas={plan.uso.facturas} limite={plan.limites?.facturas ?? null} />

@@ -62,9 +62,9 @@ export function GraficoFacturacion({ porMes, total, categoria, conTope = true }:
   }, []);
 
   return (
-    <section className="flex flex-col gap-5 rounded-tarjeta bg-superficie p-6 shadow-tarjeta">
+    <section className="flex flex-col gap-6 rounded-tarjeta bg-superficie p-6 shadow-tarjeta">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           <h2 className="text-[20px] font-bold">
             <span className="sm:hidden">Últimos 12 meses</span>
             <span className="hidden sm:inline">Tu facturación de los últimos 12 meses</span>
@@ -75,11 +75,11 @@ export function GraficoFacturacion({ porMes, total, categoria, conTope = true }:
         </div>
         <div className="sm:text-right">
           <div className="font-display text-[26px] font-bold leading-none tabular-nums">{pesos(total)}</div>
-          <div className="mt-1 hidden text-base text-texto-tenue sm:block">en 12 meses</div>
+          <div className="mt-1.5 hidden text-base text-texto-tenue sm:block">en 12 meses</div>
         </div>
       </div>
 
-      <div className="h-[200px] w-full" role="img" aria-label={`Gráfico de barras: facturación mensual de ${datos[0]?.nombre ?? ''} a ${datos.at(-1)?.nombre ?? ''}`}>
+      <div className="h-[216px] w-full" role="img" aria-label={`Gráfico de barras: facturación mensual de ${datos[0]?.nombre ?? ''} a ${datos.at(-1)?.nombre ?? ''}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={datos} margin={{ top: 6, right: 0, bottom: 0, left: 0 }} barCategoryGap="22%">
             <XAxis dataKey="corto" axisLine={false} tickLine={false} interval={angosto ? 2 : 0} tick={{ fill: '#8A90AD', fontSize: 16 }} />

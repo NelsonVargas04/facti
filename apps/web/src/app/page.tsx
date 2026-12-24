@@ -118,9 +118,12 @@ export default function Landing() {
               <div className="text-base text-texto-suave">Diseño de logo</div>
               <div className="font-display text-[30px] font-bold">$85.000</div>
             </div>
-            <div className="flex items-center gap-2.5 rounded-input bg-exito-suave px-3.5 py-2.5 text-base font-bold text-exito-texto">
-              <Tilde color="#0E5C38" size={18} />
-              <span>Autorizada por ARCA<br /><span className="text-base font-semibold">CAE 76419283746521 · vence 24/10</span></span>
+            <div className="flex items-start gap-2.5 rounded-input bg-exito-suave px-4 py-3 text-base font-bold text-exito-texto">
+              <span className="mt-[3px] flex-none"><Tilde color="#0E5C38" size={18} /></span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="whitespace-nowrap">Autorizada por ARCA</span>
+                <span className="whitespace-nowrap font-semibold tabular-nums">CAE 76419283746521</span>
+              </span>
             </div>
           </div>
 

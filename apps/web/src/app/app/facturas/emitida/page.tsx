@@ -77,7 +77,7 @@ function FacturaEmitida() {
       <div className="flex flex-wrap items-start gap-8">
         {/* Columna izquierda */}
         <div className="flex min-w-0 flex-1 basis-[440px] flex-col gap-[22px]">
-          <div className="flex items-center gap-[18px] rounded-tarjeta-lg bg-exito-suave p-7">
+          <div className="flex items-center gap-5 rounded-tarjeta-lg bg-exito-suave p-7">
             <Facti pose="festejo" size={160} animated />
             <div className="flex flex-col gap-1.5 text-exito-texto">
               <span className="flex items-center gap-1.5 text-base font-bold"><Ic><path d="M5 12.5l4.5 4.5L19 7.5" /></Ic>Autorizada por ARCA</span>

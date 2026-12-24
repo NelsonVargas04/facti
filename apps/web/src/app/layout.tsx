@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import { Figtree } from 'next/font/google';
 import './globals.css';
 
-// Una sola familia para títulos y texto (variable: todos los pesos de 200 a 800).
-const jakarta = Plus_Jakarta_Sans({
+// Una sola familia para títulos y texto (variable: todos los pesos de 300 a 900). Figtree reemplazó a
+// Plus Jakarta Sans (24/12/2026): más aire entre letras y números más legibles.
+const figtree = Figtree({
   subsets: ['latin'],
-  variable: '--font-jakarta',
+  variable: '--font-figtree',
   display: 'swap',
 });
 
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={jakarta.variable}>
+    <html lang="es" className={figtree.variable}>
       <body>{children}</body>
     </html>
   );

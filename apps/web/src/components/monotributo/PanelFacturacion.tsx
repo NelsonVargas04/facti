@@ -134,7 +134,7 @@ export function PanelFacturacion({
     <section className="flex flex-col gap-6 rounded-tarjeta bg-superficie p-5 shadow-tarjeta sm:p-7">
       {/* Total y tope */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-2">
           <h2 className="text-[20px] font-bold">
             <span className="sm:hidden">Últimos 12 meses</span>
             <span className="hidden sm:inline">Tu facturación de los últimos 12 meses</span>

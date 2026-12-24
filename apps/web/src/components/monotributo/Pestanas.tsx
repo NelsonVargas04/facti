@@ -29,7 +29,7 @@ type Estado<T> = { estado: 'cargando'; dato?: T } | { estado: 'error'; error: Er
 function Esqueleto() {
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:gap-[18px] lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
         {[0, 1, 2].map((i) => <div key={i} className="skeleton row-span-3 h-[120px] rounded-tarjeta" />)}
       </div>
       <div className="skeleton h-[320px] rounded-tarjeta" />

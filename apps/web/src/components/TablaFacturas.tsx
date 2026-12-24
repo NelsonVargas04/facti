@@ -101,7 +101,7 @@ export function TablaFacturas({
           const total = totalFirmado(f);
           const contenido = (
             <>
-              <Link href={`/app/facturas/${f.id}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 rounded-[12px] py-3.5 transition-colors hover:bg-fondo/70">
+              <Link href={`/app/facturas/${f.id}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[12px] py-3.5 transition-colors hover:bg-fondo/70">
                 <span className="row-span-2"><ChipTipo sigla={f.sigla} /></span>
                 <span className="truncate font-semibold">{nombreCliente(f)}</span>
                 <span className={`whitespace-nowrap text-right font-semibold tabular-nums ${total < 0 ? 'text-[#B4232B]' : ''}`}>{importe(total, f.moneda)}</span>
@@ -140,7 +140,7 @@ export function TablaFacturas({
                   </td>
                   <td className={`${td} max-w-0`}>
                     <span className="block truncate font-semibold">{nombreCliente(f)}</span>
-                    {compacta && <span className="block truncate tabular-nums text-texto-tenue">{fechaCorta(f.fecha)}</span>}
+                    {compacta && <span className="mt-0.5 block truncate tabular-nums text-texto-tenue">{fechaCorta(f.fecha)}</span>}
                   </td>
                   {!compacta && <td className={`${td} whitespace-nowrap tabular-nums text-texto-suave`}>{fechaCorta(f.fecha)}</td>}
                   <td className={`${td} whitespace-nowrap text-right font-semibold tabular-nums ${total < 0 ? 'text-[#B4232B]' : ''}`}>{importe(total, f.moneda)}</td>

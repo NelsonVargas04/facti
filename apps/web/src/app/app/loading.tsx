@@ -7,7 +7,7 @@ export default function Loading() {
         <div className="skeleton h-9 w-48" />
         <div className="skeleton h-4 w-56" />
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-[18px] xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="skeleton h-[112px] rounded-tarjeta" />
         ))}

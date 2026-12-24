@@ -45,7 +45,7 @@ function Evento({ e }: { e: EventoCalendario }) {
         <span className="font-display text-[22px] font-bold leading-none tabular-nums">{f.getUTCDate()}</span>
         <span className={cerca ? 'text-white/80' : 'text-texto-tenue'}>{DIAS_SEM[f.getUTCDay()]}</span>
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold ${est.tono}`}>
             <Icon name={est.icono} size={16} />
@@ -113,8 +113,8 @@ function Suscribirse() {
         <span className="flex h-11 w-11 flex-none items-center justify-center rounded-[14px] bg-primario-suave text-primario-oscuro">
           <Icon name="calendario" size={22} />
         </span>
-        <div>
-          <h2 className="text-[20px] font-bold">Tenelo en tu calendario</h2>
+        <div className="flex flex-col gap-1">
+          <h2 className="text-[20px] font-bold leading-tight">Tenelo en tu calendario</h2>
           <p className="text-texto-suave">Suscribite una vez y se actualiza solo. Te avisa el día antes de pagar.</p>
         </div>
       </div>
@@ -231,7 +231,7 @@ export default function Calendario() {
         ) : (
           grupos.map((g) => (
             <div key={g.mes} className="flex flex-col">
-              <h2 className="px-3 pb-1 pt-3 font-bold capitalize text-texto-tenue sm:px-4">{g.mes}</h2>
+              <h2 className="px-3 pb-1 pt-5 font-bold capitalize text-texto-tenue first:pt-3 sm:px-4">{g.mes}</h2>
               {g.eventos.map((e, i) => (
                 <Evento key={`${e.tipo}-${e.fecha}-${i}`} e={e} />
               ))}

@@ -84,15 +84,15 @@ export default function Cobros() {
       </div>
 
       {/* Stats */}
-      <div style={{ animationDelay: '20ms' }} className="aparece grid grid-cols-2 gap-3 sm:gap-[18px]">
+      <div style={{ animationDelay: '20ms' }} className="aparece grid grid-cols-2 gap-3 sm:gap-5">
         {r ? (
           <>
-            <div className="entra row-span-3 grid grid-rows-subgrid content-start gap-y-1 rounded-tarjeta bg-superficie px-4 py-4 shadow-tarjeta sm:px-6 sm:py-5">
+            <div className="entra row-span-3 grid grid-rows-subgrid content-start gap-y-2 rounded-tarjeta bg-superficie px-4 py-4 shadow-tarjeta sm:px-6 sm:py-5">
               <span className="text-base font-semibold text-texto-tenue">Por cobrar</span>
               <span className="self-end font-display text-[22px] font-semibold leading-tight tabular-nums sm:text-[30px]"><Numero valor={r.porCobrar.total} formato={pesos} /></span>
               <span className="text-base text-texto-suave">{r.porCobrar.facturas} {r.porCobrar.facturas === 1 ? 'factura pendiente' : 'facturas pendientes'}</span>
             </div>
-            <div style={{ '--i': 1 } as React.CSSProperties} className="entra row-span-3 grid grid-rows-subgrid content-start gap-y-1 rounded-tarjeta bg-superficie px-4 py-4 shadow-tarjeta sm:px-6 sm:py-5">
+            <div style={{ '--i': 1 } as React.CSSProperties} className="entra row-span-3 grid grid-rows-subgrid content-start gap-y-2 rounded-tarjeta bg-superficie px-4 py-4 shadow-tarjeta sm:px-6 sm:py-5">
               <span className="text-base font-semibold text-texto-tenue">Cobrado este mes</span>
               <span className="self-end font-display text-[22px] font-semibold leading-tight tabular-nums sm:text-[30px]"><Numero valor={r.delMes.cobrado} formato={pesos} /></span>
               <span className="text-base text-texto-suave">{r.delMes.cobradas} {r.delMes.cobradas === 1 ? 'factura cobrada' : 'facturas cobradas'}</span>
