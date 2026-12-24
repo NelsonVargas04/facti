@@ -8,7 +8,8 @@ import { Facti } from '@/components/Facti';
 import { Select } from '@/components/Select';
 import { Girando } from '@/components/Animado';
 import { AvisoApi } from '@/components/AvisoApi';
-import { buscarPadron, crearRecurrente, emitirFactura, verComprobante, verCuenta, verExportacion, verRecurrente, COND_IVA_RECEPTOR, type Comprobante, type Condicion, type DatosExportacion, type ErrorApi, type NuevaFacturaReq, type PadronDatos } from '@/lib/api';
+import { marcarCobroFacturado, tomarFacturaDesdeCobro } from '@/lib/cobrosExterior';
+import { buscarPadron, marcarCobro, crearRecurrente, emitirFactura, verComprobante, verCuenta, verExportacion, verRecurrente, COND_IVA_RECEPTOR, type Comprobante, type Condicion, type DatosExportacion, type ErrorApi, type NuevaFacturaReq, type PadronDatos } from '@/lib/api';
 import { Icon } from '@/components/Icon';
 import { ImpactoTope } from '@/components/monotributo/ImpactoTope';
 import { borrarBorrador, cuandoSeGuardo, enLinea, guardarBorrador, leerBorrador, tieneContenido, type Borrador } from '@/lib/borrador';
@@ -236,6 +237,9 @@ function FormularioFactura() {
   const params = useSearchParams();
   const repetirId = params.get('repetir');
   const recurrenteParam = params.get('recurrente');
+  const desdeCobroParam = params.get('cobro');
+  // Si viene de "Facturá tus cobros del exterior": al emitir, se marca cobrada y se recuerda el cobro.
+  const [cobroOrigen, setCobroOrigen] = useState<string | null>(null);
   const [tipo, setTipo] = useState<Tipo>('C');
   const [incluyeServicio, setIncluyeServicio] = useState(true);
 
@@ -346,6 +350,28 @@ function FormularioFactura() {
       });
       return;
     }
+    const deCobro = desdeCobroParam ? tomarFacturaDesdeCobro() : null;
+    if (deCobro) {
+      aplicar({
+        tipo: 'E',
+        nombreExt: deCobro.pagador,
+        pais: deCobro.pais,
+        idImpositivo: deCobro.idImpositivo ?? '',
+        email: deCobro.email ?? '',
+        monedaExt: deCobro.moneda,
+        formaPago: 'Transferencia',
+        fecha: iniciales.hoy,
+        items: [{ id: proximoId++, desc: deCobro.descripcion, cant: '1', unidad: 'unidades', precio: deCobro.monto.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }],
+      });
+      setCobroOrigen(deCobro.cobroId);
+      setAviso({
+        tipo: 'repetida',
+        texto: `Cargamos el cobro de ${deCobro.origen === 'Otro' ? 'tu resumen' : deCobro.origen} del ${fechaTexto(deCobro.fecha)}.${deCobro.idImpositivo ? '' : ' Completá el país y el ID impositivo del cliente.'} Revisá todo y emitila: queda marcada como cobrada.`,
+      });
+      router.replace('/app/facturas/nueva');
+      setListo(true);
+      return;
+    }
     const b = leerBorrador(cuentaId);
     if (b && tieneContenido(b)) {
       aplicar(b);
@@ -385,6 +411,7 @@ function FormularioFactura() {
 
   function empezarDeCero() {
     borrarBorrador(cuentaId);
+    setCobroOrigen(null);
     setAviso(null);
     setGuardadoEn(null);
     setRepiteDe(undefined);
@@ -507,6 +534,11 @@ function FormularioFactura() {
     setEmitiendo(false);
     if (res.ok) {
       borrarBorrador(cuentaId);
+      if (cobroOrigen && cuentaId) {
+        // La plata ya entró: queda cobrada y el cobro no vuelve a aparecer para facturar.
+        marcarCobroFacturado(cuentaId, cobroOrigen, res.dato.id);
+        await marcarCobro(res.dato.id, 'cobrada');
+      }
       router.push(`/app/facturas/emitida?id=${res.dato.id}`);
       return;
     }
@@ -760,6 +792,12 @@ function FormularioFactura() {
                   Servicios · Exportación
                 </span>
                 <span className="text-base text-texto-tenue">La Factura E es por exportación de servicios: el período va en la descripción de cada ítem.</span>
+                {!cobroOrigen && (
+                  <Link href="/app/facturas/cobros-exterior" className="inline-flex items-center gap-1 self-start font-bold text-primario">
+                    ¿Te pagaron por Payoneer, Wise o Deel? Facturá desde tu resumen
+                    <Icon name="chevron-derecha" size={16} />
+                  </Link>
+                )}
               </div>
             ) : (
               <div className="flex flex-col gap-2">
@@ -789,7 +827,7 @@ function FormularioFactura() {
                   <div className={labelCls}>
                     Cotización oficial
                     <span className={`${inputCls} flex items-center justify-between gap-2 bg-fondo tabular-nums`}>
-                      {expo ? <><span className="font-semibold text-texto">{pesos(ctz, true)}</span><span className="whitespace-nowrap text-texto-tenue">ARCA · {fechaTexto(expo.cotizacion.fecha).slice(0, 5)}</span></> : <span className="text-texto-tenue">{expoMsg ? 'Sin cotización' : 'Buscando en ARCA…'}</span>}
+                      {expo ? <><span className="font-semibold text-texto">{pesos(ctz, true)}</span><span className="whitespace-nowrap text-texto-tenue">ARCA · {fechaTexto(expo.cotizacion.fecha).slice(0, 5)}</span></> : <span className="text-texto-tenue">{expoMsg ? 'Sin cotización' : 'Buscando…'}</span>}
                     </span>
                   </div>
                   <label className={labelCls}>Forma de pago<Select ariaLabel="Forma de pago" value={formaPago} onChange={setFormaPago} options={FORMAS_PAGO} /></label>

@@ -83,6 +83,10 @@ export default function Facturas() {
           <p className="text-texto-suave">Todas tus facturas emitidas, en un solo lugar.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+        <Link href="/app/facturas/cobros-exterior" className="btn-lift flex h-12 items-center gap-2 rounded-full border-[1.5px] border-borde bg-white px-5 font-bold text-texto hover:border-primario hover:text-primario-oscuro">
+          <Icon name="descargar" size={20} className="rotate-180" />
+          Cobros del exterior
+        </Link>
         <Link href="/app/facturas/recurrentes" className="btn-lift flex h-12 items-center gap-2 rounded-full border-[1.5px] border-borde bg-white px-5 font-bold text-texto hover:border-primario hover:text-primario-oscuro">
           <Icon name="calendario" size={20} />
           De todos los meses
