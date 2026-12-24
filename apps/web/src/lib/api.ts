@@ -317,9 +317,13 @@ export interface MetaTope {
   falta: number;
   /** En cuántos meses lo pasarías a tu ritmo (null: no en el próximo año). */
   enMeses: number | null;
+  /** Mes en que lo pasarías a ese ritmo (AAAA-MM). */
+  mes?: string;
 }
 
 export interface Topes {
+  /** Dólar oficial del BCRA (informativo; null si no respondió). */
+  dolar?: { valor: number; fecha: string; fuente: string } | null;
   desde: string;
   porMes: { mes: string; facti: number; externo: number }[];
   facti: number;
@@ -333,6 +337,8 @@ export interface Topes {
     categoriaPadron: string;
     categoriaDeHecho: string;
     siguiente: MetaTope | null;
+    /** Tope de tu categoría en el padrón, con la proyección (null si no la sabemos). */
+    padron?: MetaTope | null;
     exclusion: MetaTope;
     exclusionFuente: string;
     proximaRecategorizacion: string;
@@ -342,6 +348,24 @@ export interface Topes {
 
 export function verTopes() {
   return pedir<Topes>('/monotributo/topes');
+}
+
+/** Cómo quedarías con una factura nueva (monto en pesos), antes de emitirla. */
+export interface SimulacionTope {
+  monto: number;
+  ingresos: number;
+  letra: string;
+  tope: number;
+  porcentaje: number;
+  falta: number;
+  corresponde: string;
+  nivel: '' | 'info' | 'aviso' | 'peligro';
+  titulo: string;
+  texto?: string;
+}
+
+export function simularFactura(montoPesos: number) {
+  return pedir<SimulacionTope>(`/monotributo/simular?monto=${Math.round(montoPesos * 100) / 100}`);
 }
 
 export interface ResultadoImportacion {

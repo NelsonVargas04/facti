@@ -71,6 +71,12 @@ export function ResumenMonotributo({
         hasta={hoyISO()}
         vigenteDesde={escala?.vigenteDesde}
         accion={<VerCategorias categoria={cuenta?.categoria} corresponde={corresponde} />}
+        dolar={topes?.dolar}
+        proyeccion={
+          topes?.analisis.padron && topes.analisis.padron.letra === letra
+            ? { letra: letra ?? '', mes: topes.analisis.padron.mes ?? null, promedio: topes.analisis.promedio }
+            : null
+        }
       />
       <FacturacionCompleta topes={topes} onImportado={onImportado} />
     </>

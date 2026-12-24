@@ -53,6 +53,8 @@ type Meta struct {
 	Falta float64 `json:"falta"`
 	// EnMeses: en cuántos meses lo pasarías si seguís facturando como en los últimos 3 (nil: no en un año).
 	EnMeses *int `json:"enMeses"`
+	// Mes en que lo pasarías a ese ritmo (AAAA-MM; "" si no en un año).
+	Mes string `json:"mes,omitempty"`
 }
 
 // Analisis de los topes con los ingresos de los últimos 12 meses.
@@ -62,6 +64,7 @@ type Analisis struct {
 	CategoriaPadron  string  `json:"categoriaPadron"`
 	CategoriaDeHecho string  `json:"categoriaDeHecho"` // "" si pasaste la K
 	Siguiente        *Meta   `json:"siguiente"`        // tope de la categoría de hecho (el que te haría subir)
+	Padron           *Meta   `json:"padron"`           // tope de tu categoría en el padrón (nil si no la sabemos)
 	Exclusion        Meta    `json:"exclusion"`
 	ExclusionFuente  string  `json:"exclusionFuente"`
 	// Próxima recategorización: se hace hasta el 5 de febrero y de agosto, con lo facturado hasta enero y julio.
@@ -103,13 +106,25 @@ func Analizar(porMes []float64, escala Escala, categoriaPadron string, hoy time.
 			padron = &cats[i]
 		}
 	}
+	mesDe := func(k *int) string {
+		if k == nil {
+			return ""
+		}
+		return time.Date(hoy.Year(), hoy.Month(), 1, 0, 0, 0, 0, hoy.Location()).AddDate(0, *k, 0).Format("2006-01")
+	}
 	if deHecho != nil {
 		a.CategoriaDeHecho = deHecho.Letra
-		a.Siguiente = &Meta{Letra: deHecho.Letra, Tope: deHecho.Tope, Falta: redondear(deHecho.Tope - a.Ingresos), EnMeses: enMeses(deHecho.Tope)}
+		k := enMeses(deHecho.Tope)
+		a.Siguiente = &Meta{Letra: deHecho.Letra, Tope: deHecho.Tope, Falta: redondear(deHecho.Tope - a.Ingresos), EnMeses: k, Mes: mesDe(k)}
+	}
+	if padron != nil {
+		k := enMeses(padron.Tope)
+		a.Padron = &Meta{Letra: padron.Letra, Tope: padron.Tope, Falta: redondear(padron.Tope - a.Ingresos), EnMeses: k, Mes: mesDe(k)}
 	}
 	ex := ExclusionVigente(hoy.Format("2006-01-02"))
 	a.ExclusionFuente = ex.Fuente
-	a.Exclusion = Meta{Tope: ex.Monto, Falta: redondear(ex.Monto - a.Ingresos), EnMeses: enMeses(ex.Monto)}
+	kx := enMeses(ex.Monto)
+	a.Exclusion = Meta{Tope: ex.Monto, Falta: redondear(ex.Monto - a.Ingresos), EnMeses: kx, Mes: mesDe(kx)}
 
 	recat := fechaLarga(a.ProximaRecategorizacion)
 	switch {

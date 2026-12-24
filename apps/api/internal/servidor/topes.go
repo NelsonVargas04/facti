@@ -6,9 +6,11 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"strconv"
 	"time"
 
 	"facti/api/internal/arca"
+	"facti/api/internal/cotizacion"
 	"facti/api/internal/datos"
 	"facti/api/internal/miscomprobantes"
 	"facti/api/internal/monotributo"
@@ -124,7 +126,15 @@ func (s *Servidor) verTopes(w http.ResponseWriter, r *http.Request) error {
 		externo += m.Externo
 	}
 	escala := s.categorias.Escala(r.Context())
+	// Dólar oficial del BCRA, para mostrar el margen en dólares (solo informativo).
+	var dolar *cotizacion.Dolar
+	if s.cotizador != nil {
+		if dol, err := s.cotizador.Dolar(r.Context()); err == nil {
+			dolar = &dol
+		}
+	}
 	responderJSON(w, http.StatusOK, map[string]any{
+		"dolar":    dolar,
 		"desde":    desde,
 		"porMes":   porMes,
 		"facti":    facti,
@@ -134,6 +144,30 @@ func (s *Servidor) verTopes(w http.ResponseWriter, r *http.Request) error {
 		"analisis": monotributo.Analizar(totales, escala, c.Categoria, s.ahora().In(arca.HoraArgentina)),
 		"escala":   map[string]any{"vigenteDesde": escala.VigenteDesde, "origen": escala.Origen},
 	})
+	return nil
+}
+
+// GET /monotributo/simular?monto=1500000: cómo quedarías con una factura de ese monto (en pesos),
+// antes de emitirla.
+func (s *Servidor) simularFactura(w http.ResponseWriter, r *http.Request) error {
+	monto, err := strconv.ParseFloat(r.URL.Query().Get("monto"), 64)
+	if err != nil || monto < 0 || monto > 1e13 || math.IsNaN(monto) {
+		return pedidoInvalido("monto_invalido", "Pasá el monto de la factura en pesos.")
+	}
+	d, c, err := s.cuenta(r)
+	if err != nil {
+		return err
+	}
+	porMes, _, err := s.ingresos12(r, d, c.ID)
+	if err != nil {
+		return err
+	}
+	totales := make([]float64, len(porMes))
+	for i, m := range porMes {
+		totales[i] = m.Facti + m.Externo
+	}
+	escala := s.categorias.Escala(r.Context())
+	responderJSON(w, http.StatusOK, monotributo.Simular(totales, escala, c.Categoria, s.ahora().In(arca.HoraArgentina), monto))
 	return nil
 }
 

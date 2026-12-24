@@ -154,6 +154,7 @@ func Nuevo(o Opciones) http.Handler {
 	mux.Handle("GET /clientes", s.ruta(s.listarClientes))
 	mux.Handle("POST /comprobantes/importar", s.ruta(s.importarComprobantes))
 	mux.Handle("GET /monotributo/topes", s.ruta(s.verTopes))
+	mux.Handle("GET /monotributo/simular", s.ruta(s.simularFactura))
 	// Plan Pro con Mercado Pago. El webhook no tiene sesión: valida la firma y consulta a Mercado Pago.
 	mux.Handle("GET /pagos", s.ruta(s.verPagos))
 	mux.Handle("POST /pagos/suscripcion", s.ruta(s.suscribirse))

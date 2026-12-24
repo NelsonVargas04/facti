@@ -67,6 +67,14 @@ function Globo({ active, payload }: { active?: boolean; payload?: { payload: Dat
   );
 }
 
+const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** "2027-03" → "marzo de 2027". */
+function mesLargo(aaaamm: string): string {
+  const [a, m] = aaaamm.split('-');
+  return `${MESES_LARGOS[Number(m) - 1] ?? m} de ${a}`;
+}
+
 function Punto({ color }: { color: string }) {
   return <span className="h-3 w-3 flex-none rounded-full" style={{ background: color }} />;
 }
@@ -85,6 +93,8 @@ export function PanelFacturacion({
   hasta,
   vigenteDesde,
   accion,
+  dolar,
+  proyeccion,
 }: {
   porMes: Mes[];
   total: number;
@@ -95,6 +105,10 @@ export function PanelFacturacion({
   hasta: string;
   vigenteDesde?: string;
   accion?: React.ReactNode;
+  /** Dólar oficial (BCRA), para mostrar el margen en dólares. */
+  dolar?: { valor: number; fecha: string } | null;
+  /** A tu ritmo: en qué mes pasarías el tope de la categoría (mes null = no en un año). */
+  proyeccion?: { letra: string; mes: string | null; promedio: number } | null;
 }) {
   const idClip = useId().replace(/:/g, '');
   const datos: Dato[] = porMes.map((m) => {
@@ -170,6 +184,29 @@ export function PanelFacturacion({
                   ? `Por ingresos te corresponde la categoría ${corresponde}.`
                   : 'Pasaste el tope de la categoría K: consultá con un contador, podrías quedar fuera del monotributo.'
                 : `Por ingresos, hoy entrarías en la ${corresponde}.`}
+            </p>
+          )}
+          {!pasado && dolar && dolar.valor > 0 && (
+            <p className="flex items-start gap-2 text-texto-suave">
+              <Icon name="info" size={18} className="mt-1 flex-none" />
+              <span>
+                En dólares te quedan unos <b className="tabular-nums text-texto">USD {Math.floor((tope - total) / dolar.valor).toLocaleString('es-AR')}</b>{' '}
+                al oficial de hoy ({pesos(dolar.valor)}).
+              </span>
+            </p>
+          )}
+          {proyeccion && proyeccion.promedio > 0 && (
+            <p className="flex items-start gap-2 text-texto-suave">
+              <Icon name="calendario" size={18} className="mt-1 flex-none" />
+              <span>
+                {proyeccion.mes ? (
+                  <>
+                    A tu ritmo ({pesos(proyeccion.promedio)} por mes), en <b className="text-texto">{mesLargo(proyeccion.mes)}</b> pasarías el tope de la {proyeccion.letra}.
+                  </>
+                ) : (
+                  <>A tu ritmo ({pesos(proyeccion.promedio)} por mes), no pasarías el tope de la {proyeccion.letra} en los próximos 12 meses.</>
+                )}
+              </span>
             </p>
           )}
         </div>

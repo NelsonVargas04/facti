@@ -10,6 +10,7 @@ import { Girando } from '@/components/Animado';
 import { AvisoApi } from '@/components/AvisoApi';
 import { buscarPadron, crearRecurrente, emitirFactura, verComprobante, verCuenta, verExportacion, verRecurrente, COND_IVA_RECEPTOR, type Comprobante, type Condicion, type DatosExportacion, type ErrorApi, type NuevaFacturaReq, type PadronDatos } from '@/lib/api';
 import { Icon } from '@/components/Icon';
+import { ImpactoTope } from '@/components/monotributo/ImpactoTope';
 import { borrarBorrador, cuandoSeGuardo, enLinea, guardarBorrador, leerBorrador, tieneContenido, type Borrador } from '@/lib/borrador';
 import { fecha as fechaTexto, hoyAR, pesos, rangoMes } from '@/lib/formato';
 import { obtenerParametro } from '@facti/shared/src/parametros';
@@ -407,6 +408,7 @@ function FormularioFactura() {
   }
 
   const inscripto = cuenta.dato?.cuenta.condicion === 'responsable_inscripto';
+  const monotributista = (cuenta.dato?.cuenta.condicion ?? '').includes('monotributo');
   const tiposPosibles: readonly string[] = inscripto ? TIPOS_DE.inscripto : TIPOS_DE.otro;
   const iva = useMemo(() => (conIva(tipo) ? calcularIva(tipo, items) : null), [tipo, items]);
   const total = useMemo(() => iva?.total ?? items.reduce((acc, it) => acc + parseNum(it.cant) * parseNum(it.precio), 0), [iva, items]);
@@ -926,6 +928,7 @@ function FormularioFactura() {
                 <span className="text-right text-texto-tenue tabular-nums">Son {pesos(total * ctz)} para tu monotributo</span>
               )}
             </div>
+            {monotributista && <ImpactoTope montoPesos={esE ? (ctz > 0 ? total * ctz : 0) : total} moneda={esE ? monedaExt : undefined} cotizacion={esE ? ctz : undefined} />}
             {emitirMsg && <Aviso res={emitirMsg} />}
             <button type="button" onClick={emitir} disabled={emitiendo || yaAutorizada || !online} className="btn-lift flex h-12 items-center justify-center gap-2 rounded-full bg-primario text-base font-bold text-white shadow-boton disabled:opacity-60">
               {emitiendo ? (<><Girando />Emitiendo en ARCA…</>) : mensual && !recurrenteId ? `Emitir y repetir cada mes` : `Emitir y enviar Factura ${tipo}`}
