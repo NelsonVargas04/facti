@@ -1,5 +1,5 @@
 // Package arca implementa la conexión directa con los web services de ARCA:
-// WSAA (autenticación), WSFEv1 (facturas A, B, C y M), padrón A5 y el QR del comprobante.
+// WSAA (autenticación), WSFEv1 (facturas A, B, C y M), WSFEX (Factura E), padrón A5 y el QR del comprobante.
 package arca
 
 import (
@@ -20,6 +20,7 @@ const (
 type Endpoints struct {
 	WSAA   string
 	WSFE   string
+	WSFEX  string
 	Padron string
 }
 
@@ -27,11 +28,13 @@ var endpoints = map[Entorno]Endpoints{
 	Homologacion: {
 		WSAA:   "https://wsaahomo.afip.gov.ar/ws/services/LoginCms",
 		WSFE:   "https://wswhomo.afip.gov.ar/wsfev1/service.asmx",
+		WSFEX:  "https://wswhomo.afip.gov.ar/wsfexv1/service.asmx",
 		Padron: "https://awshomo.afip.gov.ar/sr-padron/webservices/personaServiceA5",
 	},
 	Produccion: {
 		WSAA:   "https://wsaa.afip.gov.ar/ws/services/LoginCms",
 		WSFE:   "https://servicios1.afip.gov.ar/wsfev1/service.asmx",
+		WSFEX:  "https://servicios1.afip.gov.ar/wsfexv1/service.asmx",
 		Padron: "https://aws.afip.gov.ar/sr-padron/webservices/personaServiceA5",
 	},
 }
@@ -49,6 +52,7 @@ type Servicio string
 
 const (
 	ServicioFacturacion Servicio = "wsfe"
+	ServicioExportacion Servicio = "wsfex"
 	ServicioPadron      Servicio = "ws_sr_constancia_inscripcion"
 )
 

@@ -1,5 +1,6 @@
 import type { DatosComprobanteC } from '@/components/ComprobanteC';
-import { condicionTexto, type Comprobante, type Cuenta } from '@/lib/api';
+import type { DatosComprobanteE } from '@/components/ComprobanteE';
+import { condicionTexto, MONEDA_ISO, type Comprobante, type Cuenta } from '@/lib/api';
 import { fecha, formatearCuit, nombrePropio } from '@/lib/formato';
 
 const TITULOS: Record<string, string> = { NC: 'NOTA DE CRÉDITO', ND: 'NOTA DE DÉBITO' };
@@ -43,6 +44,36 @@ export function datosComprobante(c: Comprobante, emisor: Cuenta): DatosComproban
       condicionVenta: c.condicionVenta || '—',
     },
     items: (c.items ?? []).map((it) => ({ descripcion: it.descripcion, cantidad: it.cantidad, unidad: it.unidad || undefined, precioUnitario: it.precioUnitario, alicuota: it.alicuota })),
+    cae: c.cae,
+    caeVto: fecha(c.caeVto),
+    qrUrl: c.qr,
+  };
+}
+
+const NOMBRE_MONEDA: Record<string, string> = { USD: 'Dólar Estadounidense', EUR: 'Euro' };
+
+/** Datos de la Factura E (exportación) en el formato oficial de ARCA. */
+export function datosComprobanteE(c: Comprobante, emisor: Cuenta): DatosComprobanteE {
+  const r = c.receptor;
+  const iso = MONEDA_ISO[c.moneda] ?? c.moneda;
+  return {
+    emisor: {
+      razonSocial: emisor.nombre || formatearCuit(emisor.cuit),
+      domicilio: emisor.domicilio || '—',
+      cuit: emisor.cuit,
+      ingresosBrutos: emisor.ingresosBrutos || '—',
+      inicioActividades: emisor.inicioActividades ? fecha(emisor.inicioActividades) : '—',
+      condicionIva: emisor.condicion === 'responsable_inscripto' ? 'IVA Responsable Inscripto' : 'Responsable Monotributo',
+    },
+    puntoVenta: c.puntoVenta,
+    numero: c.numero,
+    fechaEmision: fecha(c.fecha),
+    receptor: { nombre: r.nombre, domicilio: r.domicilio, idImpositivo: r.docNro, pais: r.paisNombre ?? '' },
+    moneda: { codigo: iso, nombre: NOMBRE_MONEDA[iso] ?? iso },
+    cotizacion: c.cotizacion,
+    formaPago: c.condicionVenta,
+    fechaPago: c.fechaPago ? fecha(c.fechaPago) : '',
+    items: (c.items ?? []).map((it) => ({ descripcion: it.descripcion, cantidad: it.cantidad, unidad: it.unidad || undefined, precioUnitario: it.precioUnitario })),
     cae: c.cae,
     caeVto: fecha(c.caeVto),
     qrUrl: c.qr,

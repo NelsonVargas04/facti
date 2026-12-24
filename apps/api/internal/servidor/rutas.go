@@ -167,6 +167,8 @@ type nuevaFactura struct {
 	Letra string `json:"letra"`
 	// RecurrenteID: si se emite desde una factura recurrente, para pasarla al mes siguiente.
 	RecurrenteID *int64 `json:"recurrenteId,omitempty"`
+	// Exportacion: datos de la Factura E (letra "E").
+	Exportacion *datosExportacion `json:"exportacion,omitempty"`
 }
 
 type facturaEmitida struct {
@@ -182,6 +184,9 @@ type facturaEmitida struct {
 	Fecha          string         `json:"fecha"`
 	QR             string         `json:"qr"`
 	Observaciones  []arca.Detalle `json:"observaciones"`
+	// Solo en la Factura E: moneda de ARCA (DOL, 060) y cotización usada.
+	Moneda     string  `json:"moneda,omitempty"`
+	Cotizacion float64 `json:"cotizacion,omitempty"`
 }
 
 // parseFecha interpreta AAAA-MM-DD como mediodía en hora de Argentina (evita corrimientos de día).
@@ -199,7 +204,13 @@ func parseFecha(s string, ahora time.Time) (time.Time, error) {
 // emitirFactura emite una Factura A, B, C o M y devuelve el CAE y el QR.
 func (s *Servidor) emitirFactura(w http.ResponseWriter, r *http.Request) error {
 	var body nuevaFactura
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil || !body.valido() {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
+		return pedidoInvalido("datos_invalidos", "Faltan datos del comprobante o los ítems.")
+	}
+	if strings.EqualFold(strings.TrimSpace(body.Letra), "E") {
+		return s.emitirE(w, r, body)
+	}
+	if !body.valido() {
 		return pedidoInvalido("datos_invalidos", "Faltan datos del comprobante o los ítems.")
 	}
 	prep, err := body.preparar(s.ahora())

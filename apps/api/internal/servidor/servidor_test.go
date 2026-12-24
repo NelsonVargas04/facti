@@ -164,6 +164,35 @@ type arcaSimulado struct {
 	ultimo  atomic.Int64
 	// cuerpo del último FECAESolicitar, para revisar lo que se mandó (IVA, alícuotas…).
 	ultimoCAE atomic.Value
+	// WSFEX (Factura E): numeración propia y el cuerpo del último FEXAuthorize.
+	ultimoE   atomic.Int64
+	ultimoID  atomic.Int64
+	ultimoFEX atomic.Value
+}
+
+// fex responde los métodos de WSFEX: punto de venta 4, dólar a 1015,50 y autoriza todo.
+func (a *arcaSimulado) fex(metodo string, r *http.Request) string {
+	switch metodo {
+	case "FEXGetPARAM_PtoVenta":
+		return "<FEXResultGet><ClsFEXResponse_PtoVenta><Pve_Nro>4</Pve_Nro><Pve_Bloqueado>N</Pve_Bloqueado><Pve_FchBaja>NULL</Pve_FchBaja></ClsFEXResponse_PtoVenta></FEXResultGet>"
+	case "FEXGetPARAM_Ctz":
+		return "<FEXResultGet><Mon_ctz>1015.5</Mon_ctz><Fch_ctz>20261023</Fch_ctz></FEXResultGet>"
+	case "FEXGetPARAM_DST_pais":
+		return "<FEXResultGet><ClsFEXResponse_DST_pais><DST_Codigo>212</DST_Codigo><DST_Ds>ESTADOS UNIDOS DE AMERICA</DST_Ds></ClsFEXResponse_DST_pais>" +
+			"<ClsFEXResponse_DST_pais><DST_Codigo>410</DST_Codigo><DST_Ds>ALEMANIA</DST_Ds></ClsFEXResponse_DST_pais></FEXResultGet>"
+	case "FEXGetLast_CMP":
+		return fmt.Sprintf("<FEXResult_LastCMP><Cbte_nro>%d</Cbte_nro></FEXResult_LastCMP>", a.ultimoE.Load())
+	case "FEXGetLast_ID":
+		return fmt.Sprintf("<FEXResultGet><Id>%d</Id></FEXResultGet>", a.ultimoID.Load())
+	case "FEXAuthorize":
+		b, _ := io.ReadAll(r.Body)
+		a.ultimoFEX.Store(string(b))
+		a.ultimoID.Add(1)
+		a.pedidos.Add(1)
+		n := a.ultimoE.Add(1)
+		return fmt.Sprintf("<FEXResultAuth><Cbte_nro>%d</Cbte_nro><Cae>76555555555555</Cae><Fch_venc_Cae>20261102</Fch_venc_Cae><Resultado>A</Resultado></FEXResultAuth>", n)
+	}
+	return ""
 }
 
 func (a *arcaSimulado) clientes(t *testing.T) *ClientesArca {
@@ -179,6 +208,11 @@ func (a *arcaSimulado) clientes(t *testing.T) *ClientesArca {
 		}
 		accion := strings.Trim(r.Header.Get("SOAPAction"), `"`)
 		metodo := accion[strings.LastIndex(accion, "/")+1:]
+		if strings.HasPrefix(metodo, "FEX") {
+			io.WriteString(w, `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><`+
+				metodo+`Response><`+metodo+`Result>`+a.fex(metodo, r)+`<FEXErr><ErrCode>0</ErrCode><ErrMsg>OK</ErrMsg></FEXErr></`+metodo+`Result></`+metodo+`Response></soap:Body></soap:Envelope>`)
+			return
+		}
 		// Se cuentan los pedidos de facturación; la consulta de puntos de venta (al cargar el CUIT) no.
 		if metodo != "FEParamGetPtosVenta" {
 			a.pedidos.Add(1)
@@ -206,14 +240,14 @@ func (a *arcaSimulado) clientes(t *testing.T) *ClientesArca {
 	// Ticket vigente en la caché de disco, así no hace falta el WSAA.
 	dir := t.TempDir()
 	ta, _ := json.Marshal(arca.TicketAcceso{Token: "T", Sign: "S", Expiracion: time.Now().Add(time.Hour).Format(time.RFC3339)})
-	for _, servicio := range []string{"wsfe", "ws_sr_constancia_inscripcion"} {
+	for _, servicio := range []string{"wsfe", "wsfex", "ws_sr_constancia_inscripcion"} {
 		if err := os.WriteFile(filepath.Join(dir, "ta-homologacion-20111111112-"+servicio+".json"), ta, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	cfg := arca.Config{
 		Entorno: arca.Homologacion, CuitCertificado: "20111111112", CacheDir: dir,
-		Endpoints: &arca.Endpoints{WSFE: srv.URL, Padron: srv.URL + "/padron"},
+		Endpoints: &arca.Endpoints{WSFE: srv.URL, WSFEX: srv.URL, Padron: srv.URL + "/padron"},
 	}
 	// Con delegación: los tests de varios usuarios facturan con el certificado de Facti.
 	// certificados_test.go la apaga para probar el certificado propio de cada cuenta.

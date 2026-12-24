@@ -7,12 +7,12 @@ import { Girando } from '@/components/Animado';
 import { AvisoApi } from '@/components/AvisoApi';
 import { BackLink } from '@/components/BackLink';
 import { Facti } from '@/components/Facti';
-import { ComprobanteC } from '@/components/ComprobanteC';
+import { VistaComprobante } from '@/components/VistaComprobante';
 import { EscalarComprobante } from '@/components/EscalarComprobante';
 import { NotaCredito } from '@/components/NotaCredito';
 import { ChipCobro, totalFirmado, nroCorto } from '@/components/TablaFacturas';
 import { marcarCobro, verComprobante, type ErrorApi } from '@/lib/api';
-import { datosComprobante, nombreCliente } from '@/lib/comprobante';
+import { nombreCliente } from '@/lib/comprobante';
 import { fecha, importe, numeroComprobante } from '@/lib/formato';
 import { useApi } from '@/lib/useApi';
 
@@ -54,9 +54,6 @@ export default function DetalleFactura() {
   }
 
   const { comprobante: f, emisor } = det.dato;
-  const esE = f.sigla === 'E';
-  const datos = esE ? null : datosComprobante(f, emisor);
-  const titulo = `${NOMBRES[f.sigla] ?? `Factura ${f.sigla}`} ${numeroComprobante(f.puntoVenta, f.numero)}`;
 
   async function cambiarCobro() {
     setCambiando(true);
@@ -88,11 +85,9 @@ export default function DetalleFactura() {
                 <Ic><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></Ic>Repetir factura
               </Link>
             )}
-            {!esE && (
-              <button type="button" onClick={() => window.print()} className="btn-lift flex h-12 items-center gap-2 rounded-full bg-primario px-6 font-bold text-white shadow-boton">
-                <Ic><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></Ic>Descargar PDF
-              </button>
-            )}
+            <button type="button" onClick={() => window.print()} className="btn-lift flex h-12 items-center gap-2 rounded-full bg-primario px-6 font-bold text-white shadow-boton">
+              <Ic><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></Ic>Descargar PDF
+            </button>
           </div>
         </div>
       </div>
@@ -101,21 +96,13 @@ export default function DetalleFactura() {
         {/* Vista del comprobante (principal) */}
         <div style={{ animationDelay: '20ms' }} className="aparece order-1 flex min-w-0 flex-[2_1_520px] flex-col gap-2.5">
           <span className="text-base font-semibold text-texto-tenue">Comprobante (formato oficial)</span>
-          {esE || !datos ? (
-            <div className="flex flex-col items-center gap-3 rounded-tarjeta-lg bg-[#E4E8F1] p-12 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-acento font-mono text-2xl font-semibold text-texto">E</span>
-              <h3 className="text-[18px] font-bold">{titulo}</h3>
-              <p className="max-w-[360px] text-texto-suave">La vista del comprobante de exportación (formato WSFEX) se suma cuando integremos la Factura E.</p>
+          <div className="rounded-tarjeta-lg bg-[#E4E8F1] p-4 sm:p-7">
+            <div className="entra mx-auto max-w-[794px] overflow-hidden rounded-[8px] bg-white shadow-[0_14px_44px_rgba(21,25,58,0.22)]">
+              <EscalarComprobante>
+                <VistaComprobante c={f} emisor={emisor} />
+              </EscalarComprobante>
             </div>
-          ) : (
-            <div className="rounded-tarjeta-lg bg-[#E4E8F1] p-4 sm:p-7">
-              <div className="entra mx-auto max-w-[794px] overflow-hidden rounded-[8px] bg-white shadow-[0_14px_44px_rgba(21,25,58,0.22)]">
-                <EscalarComprobante>
-                  <ComprobanteC datos={datos} />
-                </EscalarComprobante>
-              </div>
-            </div>
-          )}
+          </div>
         </div>
 
         {/* Datos (secundario) */}
@@ -162,23 +149,19 @@ export default function DetalleFactura() {
             {errCobro && <AvisoApi error={errCobro} compacto />}
           </div>
           <NotaCredito comprobante={f} />
-          {!esE && (
-            <div className="flex flex-col gap-2.5 rounded-tarjeta bg-superficie p-6 shadow-tarjeta">
-              <button type="button" onClick={() => window.print()} className="btn-lift flex h-12 items-center justify-center gap-2 rounded-full bg-primario font-bold text-white shadow-boton">
-                <Ic><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></Ic>Descargar PDF
-              </button>
-              <p className="text-base text-texto-suave">Guardamos el comprobante y la respuesta de ARCA durante 10 años.</p>
-            </div>
-          )}
+          <div className="flex flex-col gap-2.5 rounded-tarjeta bg-superficie p-6 shadow-tarjeta">
+            <button type="button" onClick={() => window.print()} className="btn-lift flex h-12 items-center justify-center gap-2 rounded-full bg-primario font-bold text-white shadow-boton">
+              <Ic><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></Ic>Descargar PDF
+            </button>
+            <p className="text-base text-texto-suave">Guardamos el comprobante y la respuesta de ARCA durante 10 años.</p>
+          </div>
         </aside>
       </div>
 
       {/* Copia a página completa para imprimir */}
-      {datos && (
-        <div id="comprobante-print" className="absolute left-[-99999px] top-0">
-          <ComprobanteC datos={datos} />
-        </div>
-      )}
+      <div id="comprobante-print" className="absolute left-[-99999px] top-0">
+        <VistaComprobante c={f} emisor={emisor} />
+      </div>
     </>
   );
 }

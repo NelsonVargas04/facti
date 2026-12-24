@@ -8,7 +8,7 @@ export function pesos(n: number, decimales = false): string {
 /** Importe en su moneda: $ para pesos, el código para el resto (USD 1.200). */
 export function importe(n: number, moneda = 'PES'): string {
   if (moneda === 'PES') return pesos(n);
-  const m = moneda === 'DOL' ? 'USD' : moneda;
+  const m = moneda === 'DOL' ? 'USD' : moneda === '060' ? 'EUR' : moneda;
   return `${n < 0 ? '-' : ''}${m} ${Math.abs(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
 }
 

@@ -3,6 +3,8 @@
 //	go run ./cmd/arca probar            estado, puntos de venta y última Factura C
 //	go run ./cmd/arca padron <cuit>     constancia de inscripción (padrón A5)
 //	go run ./cmd/arca factura-c         emite una Factura C de prueba (solo homologación)
+//	go run ./cmd/arca fex               WSFEX: estado, puntos de venta, monedas y cotización del dólar
+//	go run ./cmd/arca factura-e         emite una Factura E de prueba (solo homologación)
 package main
 
 import (
@@ -51,6 +53,10 @@ func main() {
 		mostrar(datos)
 	case "factura-c":
 		facturaC(ctx, cl)
+	case "fex":
+		probarFex(ctx, cl)
+	case "factura-e":
+		facturaE(ctx, cl)
 	default:
 		uso()
 	}
@@ -156,6 +162,6 @@ func salir(err error) {
 }
 
 func uso() {
-	fmt.Fprintln(os.Stderr, "Uso: go run ./cmd/arca probar | padron <cuit> | factura-c")
+	fmt.Fprintln(os.Stderr, "Uso: go run ./cmd/arca probar | padron <cuit> | factura-c | fex | factura-e")
 	os.Exit(1)
 }

@@ -34,10 +34,32 @@ type ClientesArca struct {
 	// ClaveCertificados cifra la clave privada del certificado de cada usuario (AES-256).
 	ClaveCertificados []byte
 
-	mu    sync.Mutex
-	wsfes map[string]*arca.Wsfe
+	mu     sync.Mutex
+	wsfes  map[string]*arca.Wsfe
+	wsfexs map[string]*arca.Wsfex
 	// clientes con el certificado propio de cada cuenta, por CUIT y certificado
-	propios map[string]*arca.Wsfe
+	propios map[string]*clientesCuenta
+}
+
+// clientesCuenta: los web services de facturación con el certificado de una cuenta.
+type clientesCuenta struct {
+	wsfe  *arca.Wsfe
+	wsfex *arca.Wsfex
+}
+
+// WsfexDe devuelve el cliente de WSFEX para un CUIT con el certificado de Facti (uno por CUIT).
+func (c *ClientesArca) WsfexDe(cuit string) *arca.Wsfex {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.wsfexs == nil {
+		c.wsfexs = map[string]*arca.Wsfex{}
+	}
+	w, ok := c.wsfexs[cuit]
+	if !ok {
+		w = arca.NuevoWsfex(c.Cfg, c.Tickets, cuit)
+		c.wsfexs[cuit] = w
+	}
+	return w
 }
 
 // WsfeDe devuelve el cliente de WSFEv1 para un CUIT representado. Se reusa siempre el mismo por CUIT,

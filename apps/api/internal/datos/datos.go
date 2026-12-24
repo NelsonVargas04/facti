@@ -68,6 +68,9 @@ type Receptor struct {
 	Condicion      string `json:"condicion"`
 	Domicilio      string `json:"domicilio"`
 	Email          string `json:"email"`
+	// Factura E: país de destino (código y nombre de la tabla de ARCA). DocNro es el ID impositivo.
+	Pais       int    `json:"pais,omitempty"`
+	PaisNombre string `json:"paisNombre,omitempty"`
 }
 
 // Identificado indica si el receptor tiene documento (no es consumidor final anónimo).
@@ -103,30 +106,32 @@ type Item struct {
 
 // Comprobante autorizado por ARCA.
 type Comprobante struct {
-	ID             int64      `json:"id"`
-	NumeroInterno  int64      `json:"numeroInterno"` // #1, #2… por cuenta; lo asigna GuardarComprobante
-	Tipo           int        `json:"tipo"`
-	Sigla          string     `json:"sigla"` // A, B, C, M, E, NC, ND
-	PuntoVenta     int        `json:"puntoVenta"`
-	Numero         int64      `json:"numero"`
-	Fecha          string     `json:"fecha"` // AAAA-MM-DD
-	Concepto       int        `json:"concepto"`
-	Moneda         string     `json:"moneda"`
-	Cotizacion     float64    `json:"cotizacion"`
-	Total          float64    `json:"total"`
-	Neto           float64    `json:"neto"`
-	IVA            float64    `json:"iva"`
-	CAE            string     `json:"cae"`
-	CAEVto         string     `json:"caeVto"` // AAAA-MM-DD
-	QR             string     `json:"qr"`
-	Periodo        *Periodo   `json:"periodo,omitempty"`
-	CondicionVenta string     `json:"condicionVenta"`
-	Receptor       Receptor   `json:"receptor"`
-	ClienteID      *int64     `json:"clienteId,omitempty"`
-	Cobro          Cobro      `json:"cobro"`
-	CobradaEn      *time.Time `json:"cobradaEn,omitempty"`
-	Items          []Item     `json:"items,omitempty"`
-	CreadoEn       time.Time  `json:"creadoEn"`
+	ID             int64    `json:"id"`
+	NumeroInterno  int64    `json:"numeroInterno"` // #1, #2… por cuenta; lo asigna GuardarComprobante
+	Tipo           int      `json:"tipo"`
+	Sigla          string   `json:"sigla"` // A, B, C, M, E, NC, ND
+	PuntoVenta     int      `json:"puntoVenta"`
+	Numero         int64    `json:"numero"`
+	Fecha          string   `json:"fecha"` // AAAA-MM-DD
+	Concepto       int      `json:"concepto"`
+	Moneda         string   `json:"moneda"`
+	Cotizacion     float64  `json:"cotizacion"`
+	Total          float64  `json:"total"`
+	Neto           float64  `json:"neto"`
+	IVA            float64  `json:"iva"`
+	CAE            string   `json:"cae"`
+	CAEVto         string   `json:"caeVto"` // AAAA-MM-DD
+	QR             string   `json:"qr"`
+	Periodo        *Periodo `json:"periodo,omitempty"`
+	CondicionVenta string   `json:"condicionVenta"`
+	// FechaPago: en la Factura E (sin período de servicio), cuándo se cobra.
+	FechaPago string     `json:"fechaPago,omitempty"`
+	Receptor  Receptor   `json:"receptor"`
+	ClienteID *int64     `json:"clienteId,omitempty"`
+	Cobro     Cobro      `json:"cobro"`
+	CobradaEn *time.Time `json:"cobradaEn,omitempty"`
+	Items     []Item     `json:"items,omitempty"`
+	CreadoEn  time.Time  `json:"creadoEn"`
 	// AsociadoID: en una nota de crédito, la factura que anula o corrige.
 	AsociadoID *int64 `json:"asociadoId,omitempty"`
 	// Asociado: datos de esa factura (solo al pedir un comprobante, no en los listados).

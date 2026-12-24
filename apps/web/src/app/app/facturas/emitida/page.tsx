@@ -7,10 +7,10 @@ import { useSearchParams } from 'next/navigation';
 import { AvisoApi } from '@/components/AvisoApi';
 import { Facti } from '@/components/Facti';
 import { Icon } from '@/components/Icon';
-import { ComprobanteC } from '@/components/ComprobanteC';
+import { VistaComprobante } from '@/components/VistaComprobante';
 import { verComprobante } from '@/lib/api';
-import { datosComprobante, nombreCliente } from '@/lib/comprobante';
-import { fecha, numeroComprobante, pesos } from '@/lib/formato';
+import { nombreCliente } from '@/lib/comprobante';
+import { fecha, importe, numeroComprobante, pesos } from '@/lib/formato';
 import { useApi } from '@/lib/useApi';
 
 function Ic({ children }: { children: React.ReactNode }) {
@@ -51,7 +51,6 @@ function FacturaEmitida() {
   if (!det.dato) return <div aria-busy="true" className="skeleton h-[560px] rounded-tarjeta-lg" />;
 
   const { comprobante: f, emisor } = det.dato;
-  const datos = datosComprobante(f, emisor);
 
   async function copiarLink() {
     try {
@@ -65,7 +64,7 @@ function FacturaEmitida() {
 
   const DATOS: [string, string][] = [
     ['Comprobante', `Factura ${f.sigla} ${nroCorto(f)} · ${numeroComprobante(f.puntoVenta, f.numero)}`],
-    ['Total', pesos(f.total, true)],
+    ['Total', f.moneda === 'PES' ? pesos(f.total, true) : `${importe(f.total, f.moneda)} (${pesos(f.total * f.cotizacion)})`],
     ['Cliente', nombreCliente(f)],
     ['Fecha de emisión', fecha(f.fecha)],
     ['CAE', f.cae],
@@ -155,7 +154,7 @@ function FacturaEmitida() {
           <span className="text-base font-semibold text-texto-tenue">Vista previa del PDF (formato oficial)</span>
           <div className="overflow-hidden rounded-xl shadow-tarjeta-lg" style={{ width: 445, height: 629 }}>
             <div style={{ width: 794, transformOrigin: 'top left', transform: 'scale(0.56)' }}>
-              <ComprobanteC datos={datos} />
+              <VistaComprobante c={f} emisor={emisor} />
             </div>
           </div>
           <button type="button" onClick={() => window.print()} className="self-start text-base font-bold text-primario-oscuro transition-colors hover:text-texto">Descargar / imprimir PDF →</button>
@@ -164,7 +163,7 @@ function FacturaEmitida() {
 
       {/* Copia a página completa, solo visible al imprimir */}
       <div id="comprobante-print" className="absolute left-[-99999px] top-0">
-        <ComprobanteC datos={datos} />
+        <VistaComprobante c={f} emisor={emisor} />
       </div>
     </>
   );

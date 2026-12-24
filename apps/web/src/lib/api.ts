@@ -65,6 +65,7 @@ export const COND_IVA_TEXTO: Record<Condicion, string> = {
 
 /** Texto de la condición del receptor: usa la guardada o, si no hay, la deduce del Id de ARCA. */
 export function condicionTexto(r: { condicion: string; condicionIvaId: number }): string {
+  if (r.condicion === 'exterior' || r.condicionIvaId === 9) return 'Cliente del exterior';
   if (r.condicion in COND_IVA_TEXTO) return COND_IVA_TEXTO[r.condicion as Condicion];
   return ({ 1: 'IVA Responsable Inscripto', 4: 'IVA Sujeto Exento', 5: 'Consumidor Final', 6: 'Responsable Monotributo' } as Record<number, string>)[r.condicionIvaId] ?? '—';
 }
@@ -72,6 +73,21 @@ export function condicionTexto(r: { condicion: string; condicionIvaId: number })
 export function buscarPadron(cuit: string) {
   return pedir<PadronDatos>(`/arca/padron/${cuit.replace(/\D/g, '')}`);
 }
+
+/** Lo que pide el formulario de la Factura E: países y cotización oficial de ARCA, y el punto de venta de exportación. */
+export interface DatosExportacion {
+  paises: { codigo: string; descripcion: string }[];
+  cotizacion: { moneda: string; valor: number; fecha: string };
+  puntoVenta: number | null;
+  avisoPuntoVenta?: string;
+}
+
+export function verExportacion(moneda: string) {
+  return pedir<DatosExportacion>(`/arca/exportacion?moneda=${encodeURIComponent(moneda)}`);
+}
+
+/** Moneda de ARCA → código que entiende la gente (y Intl). */
+export const MONEDA_ISO: Record<string, string> = { PES: 'ARS', DOL: 'USD', '060': 'EUR' };
 
 // ---------- Cuenta y plan ----------
 
@@ -188,6 +204,9 @@ export interface Receptor {
   condicion: string;
   domicilio: string;
   email: string;
+  /** Factura E: país de destino (código y nombre de ARCA). docNro es el ID impositivo. */
+  pais?: number;
+  paisNombre?: string;
 }
 
 export interface Comprobante {
@@ -210,6 +229,8 @@ export interface Comprobante {
   qr: string;
   periodo?: { desde: string; hasta: string; vtoPago: string };
   condicionVenta: string;
+  /** Factura E: fecha de pago. */
+  fechaPago?: string;
   receptor: Receptor;
   clienteId?: number;
   cobro: Cobro;
@@ -374,13 +395,16 @@ export interface FacturaEmitida {
   fecha: string;
   qr: string;
   observaciones: { codigo: string; mensaje: string }[];
+  /** Factura E: moneda de ARCA y cotización usada. */
+  moneda?: string;
+  cotizacion?: number;
 }
 
 export interface NuevaFacturaReq {
   receptor: {
-    docTipo: number;
-    docNro: string;
-    condicionIvaReceptorId: number;
+    docTipo?: number;
+    docNro?: string;
+    condicionIvaReceptorId?: number;
     nombre?: string;
     condicion?: string;
     domicilio?: string;
@@ -393,9 +417,11 @@ export interface NuevaFacturaReq {
   /** IVA en % por ítem (A, B y M). En la A y la M el precio va sin IVA; en la B, con IVA incluido. */
   items: { descripcion: string; cantidad: number; unidad?: string; precioUnitario: number; alicuota?: number }[];
   /** A, B o M para responsables inscriptos; C (por defecto) para monotributo y exentos. */
-  letra?: 'A' | 'B' | 'C' | 'M';
+  letra?: 'A' | 'B' | 'C' | 'M' | 'E';
   /** Si se emite desde una factura recurrente: la API la pasa al mes siguiente. */
   recurrenteId?: number;
+  /** Factura E: país (código de ARCA), ID impositivo del cliente, moneda (USD o EUR) y forma de pago. */
+  exportacion?: { pais: number; paisNombre: string; idImpositivo: string; moneda: string; formaPago: string; fechaPago?: string };
 }
 
 export function emitirFactura(body: NuevaFacturaReq) {

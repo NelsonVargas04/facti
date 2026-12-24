@@ -198,6 +198,12 @@ func (p *Postgres) GuardarComprobante(ctx context.Context, cuentaID int64, c *Co
 	var desde, hasta, vto string
 	if c.Periodo != nil {
 		desde, hasta, vto = c.Periodo.Desde, c.Periodo.Hasta, c.Periodo.VtoPago
+	} else {
+		vto = c.FechaPago
+	}
+	var pais *int
+	if r.Pais > 0 {
+		pais = &r.Pais
 	}
 	// Número interno correlativo por cuenta: el lock de la transacción evita que dos emisiones
 	// simultáneas tomen el mismo.
@@ -211,16 +217,17 @@ func (p *Postgres) GuardarComprobante(ctx context.Context, cuentaID int64, c *Co
 			importe_total, importe_neto, importe_iva, cae, cae_vto, qr_url,
 			periodo_desde, periodo_hasta, vto_pago, condicion_venta,
 			receptor_doc_tipo, receptor_doc_nro, receptor_nombre, receptor_condicion_iva_id,
-			receptor_condicion, receptor_domicilio, receptor_email, cobro, respuesta_arca, asociado_id)
+			receptor_condicion, receptor_domicilio, receptor_email, cobro, respuesta_arca, asociado_id,
+			receptor_pais, receptor_pais_nombre)
 		values ((select coalesce(max(numero_interno), 0) + 1 from facti.comprobantes where cuenta_id = $1),
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-			$20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
+			$20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
 		returning id, numero_interno, creado_en`,
 		cuentaID, c.ClienteID, c.Tipo, c.PuntoVenta, c.Numero, c.Fecha, c.Concepto, c.Moneda, c.Cotizacion,
 		c.Total, c.Neto, c.IVA, c.CAE, nulo(c.CAEVto), c.QR,
 		nulo(desde), nulo(hasta), nulo(vto), c.CondicionVenta,
 		r.DocTipo, r.DocNro, r.Nombre, r.CondicionIvaID, r.Condicion, r.Domicilio, r.Email,
-		string(c.Cobro), c.Respuesta, c.AsociadoID,
+		string(c.Cobro), c.Respuesta, c.AsociadoID, pais, r.PaisNombre,
 	).Scan(&c.ID, &c.NumeroInterno, &c.CreadoEn)
 	if err != nil {
 		return fmt.Errorf("guardar comprobante: %w", err)
@@ -244,7 +251,8 @@ const columnasComprobante = `c.id, c.numero_interno, c.tipo, c.punto_venta, c.nu
 	c.receptor_doc_tipo, c.receptor_doc_nro, c.receptor_nombre, c.receptor_condicion_iva_id,
 	c.receptor_condicion, c.receptor_domicilio, c.receptor_email, c.cliente_id, c.cobro, c.cobrada_en, c.creado_en,
 	c.asociado_id,
-	coalesce((select sum(n.importe_total) from facti.comprobantes n where n.asociado_id = c.id), 0)::float8`
+	coalesce((select sum(n.importe_total) from facti.comprobantes n where n.asociado_id = c.id), 0)::float8,
+	coalesce(c.receptor_pais, 0), c.receptor_pais_nombre`
 
 func scanComprobante(row pgx.Row) (Comprobante, error) {
 	var c Comprobante
@@ -254,7 +262,7 @@ func scanComprobante(row pgx.Row) (Comprobante, error) {
 		&c.Moneda, &c.Cotizacion, &c.Total, &c.Neto, &c.IVA,
 		&c.CAE, &c.CAEVto, &c.QR, &desde, &hasta, &vto, &c.CondicionVenta,
 		&r.DocTipo, &r.DocNro, &r.Nombre, &r.CondicionIvaID, &r.Condicion, &r.Domicilio, &r.Email,
-		&c.ClienteID, &cobro, &c.CobradaEn, &c.CreadoEn, &c.AsociadoID, &c.Acreditado)
+		&c.ClienteID, &cobro, &c.CobradaEn, &c.CreadoEn, &c.AsociadoID, &c.Acreditado, &r.Pais, &r.PaisNombre)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, ErrNoEncontrado
 	}
@@ -263,6 +271,8 @@ func scanComprobante(row pgx.Row) (Comprobante, error) {
 	}
 	if desde != "" {
 		c.Periodo = &Periodo{Desde: desde, Hasta: hasta, VtoPago: vto}
+	} else {
+		c.FechaPago = vto
 	}
 	c.Cobro = Cobro(cobro)
 	completarSigla(&c)

@@ -8,12 +8,11 @@ import { Facti } from '@/components/Facti';
 import { Select } from '@/components/Select';
 import { Girando } from '@/components/Animado';
 import { AvisoApi } from '@/components/AvisoApi';
-import { buscarPadron, crearRecurrente, emitirFactura, verComprobante, verCuenta, verRecurrente, COND_IVA_RECEPTOR, type Comprobante, type Condicion, type ErrorApi, type NuevaFacturaReq, type PadronDatos } from '@/lib/api';
+import { buscarPadron, crearRecurrente, emitirFactura, verComprobante, verCuenta, verExportacion, verRecurrente, COND_IVA_RECEPTOR, type Comprobante, type Condicion, type DatosExportacion, type ErrorApi, type NuevaFacturaReq, type PadronDatos } from '@/lib/api';
 import { Icon } from '@/components/Icon';
 import { borrarBorrador, cuandoSeGuardo, enLinea, guardarBorrador, leerBorrador, tieneContenido, type Borrador } from '@/lib/borrador';
-import { hoyAR, rangoMes } from '@/lib/formato';
+import { fecha as fechaTexto, hoyAR, pesos, rangoMes } from '@/lib/formato';
 import { obtenerParametro } from '@facti/shared/src/parametros';
-import { paises } from '@/lib/paises';
 import { useApi } from '@/lib/useApi';
 
 type Tipo = 'A' | 'B' | 'C' | 'E' | 'M';
@@ -118,13 +117,8 @@ const CONDICIONES_VENTA = ['Contado', 'Transferencia bancaria', 'Cuenta corrient
 const MONEDAS_EXT = [
   { id: 'USD', label: 'Dólar estadounidense (USD)' },
   { id: 'EUR', label: 'Euro (EUR)' },
-  { id: 'BRL', label: 'Real brasileño (BRL)' },
-  { id: 'CLP', label: 'Peso chileno (CLP)' },
-  { id: 'UYU', label: 'Peso uruguayo (UYU)' },
-  { id: 'GBP', label: 'Libra esterlina (GBP)' },
 ];
 const FORMAS_PAGO = ['Transferencia', 'Cuenta de terceros', 'Efectivo', 'Otra'];
-const INCOTERMS = ['No aplica (servicios)', 'FOB', 'CIF', 'CFR', 'EXW', 'FCA', 'DAP', 'Otro'];
 
 function Lupa() {
   return (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>);
@@ -197,6 +191,7 @@ function borradorDeComprobante(c: Comprobante): Partial<Borrador> {
     cuit: esE || r.docTipo === 99 ? '' : r.docNro,
     padron: conPadron ? { cuit: r.docNro, nombre: r.nombre, tipoPersona: '', condicion: cond, domicilio: r.domicilio || undefined, actividades: [] } : null,
     nombreExt: esE ? r.nombre : '',
+    ...(esE ? { pais: r.paisNombre || undefined, idImpositivo: r.docNro, formaPago: c.condicionVenta || undefined, monedaExt: c.moneda === '060' ? 'EUR' : 'USD' } : {}),
     email: r.email ?? '',
     condicionVenta: c.condicionVenta || 'Transferencia bancaria',
     items: (c.items ?? []).map((it, i) => ({
@@ -217,9 +212,9 @@ function borradorDePlantilla(pl: NuevaFacturaReq): Partial<Borrador> {
   return {
     tipo: pl.letra ?? 'C',
     incluyeServicio: pl.concepto !== 1,
-    docTipo: r.docTipo,
-    cuit: r.docTipo === 99 ? '' : r.docNro,
-    padron: r.docTipo !== 99 && r.nombre ? { cuit: r.docNro, nombre: r.nombre, tipoPersona: '', condicion: cond, domicilio: r.domicilio || undefined, actividades: [] } : null,
+    docTipo: r.docTipo ?? 80,
+    cuit: r.docTipo === 99 ? '' : r.docNro ?? '',
+    padron: r.docTipo !== 99 && r.nombre && r.docNro ? { cuit: r.docNro, nombre: r.nombre, tipoPersona: '', condicion: cond, domicilio: r.domicilio || undefined, actividades: [] } : null,
     email: r.email ?? '',
     condicionVenta: pl.condicionVenta || 'Transferencia bancaria',
     items: pl.items.map((it, i) => ({
@@ -256,7 +251,7 @@ function FormularioFactura() {
 
   // Receptor del exterior (E)
   const [nombreExt, setNombreExt] = useState('');
-  const [pais, setPais] = useState('Estados Unidos');
+  const [pais, setPais] = useState('');
   const [idImpositivo, setIdImpositivo] = useState('');
   const [monedaExt, setMonedaExt] = useState('USD');
   const [cotizacion, setCotizacion] = useState('1.000,00');
@@ -436,6 +431,32 @@ function FormularioFactura() {
   }, [inscripto, condCliente]);
   const simboloMoneda = esE ? monedaExt : '$';
 
+  // Factura E: países, cotización oficial del día y punto de venta de exportación, tal cual los tiene ARCA.
+  const [expo, setExpo] = useState<DatosExportacion | null>(null);
+  const [expoMsg, setExpoMsg] = useState<ErrorApi | null>(null);
+  useEffect(() => {
+    if (!esE) return;
+    let vivo = true;
+    setExpo(null);
+    setExpoMsg(null);
+    verExportacion(monedaExt).then((r) => {
+      if (!vivo) return;
+      if (r.ok) setExpo(r.dato);
+      else setExpoMsg(r);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [esE, monedaExt]);
+  const nombresPaises = useMemo(() => expo?.paises.map((p) => p.descripcion) ?? [], [expo]);
+  // Si el país guardado no está en la tabla de ARCA (o no hay ninguno), Estados Unidos.
+  useEffect(() => {
+    if (!nombresPaises.length || nombresPaises.includes(pais)) return;
+    setPais(nombresPaises.find((n) => n.startsWith('Estados Unidos')) ?? nombresPaises[0]);
+  }, [nombresPaises, pais]);
+  const paisElegido = expo?.paises.find((p) => p.descripcion === pais);
+  const ctz = expo?.cotizacion.valor ?? 0;
+
   function actualizar(id: number, campo: keyof Item, valor: string) {
     setItems((xs) => xs.map((it) => (it.id === id ? { ...it, [campo]: valor } : it)));
   }
@@ -454,6 +475,46 @@ function FormularioFactura() {
     }
   }
 
+  async function emitirE() {
+    if (!nombreExt.trim()) {
+      setEmitirMsg({ ok: false, estado: 400, mensaje: 'Cargá el nombre de tu cliente del exterior.' });
+      return;
+    }
+    if (!paisElegido) {
+      setEmitirMsg({ ok: false, estado: 400, mensaje: 'Elegí el país de tu cliente.' });
+      return;
+    }
+    if (!idImpositivo.trim()) {
+      setEmitirMsg({ ok: false, estado: 400, mensaje: 'Cargá el ID impositivo de tu cliente (Tax ID, EIN o VAT). ARCA lo pide en la Factura E.' });
+      return;
+    }
+    if (items.some((it) => !it.desc.trim() || parseNum(it.precio) <= 0)) {
+      setEmitirMsg({ ok: false, estado: 400, mensaje: 'Completá la descripción y el precio de cada ítem.' });
+      return;
+    }
+    setEmitiendo(true);
+    const res = await emitirFactura({
+      letra: 'E',
+      concepto: 2,
+      fecha: isoFecha(fecha),
+      condicionVenta: formaPago,
+      receptor: { nombre: nombreExt.trim(), email },
+      exportacion: { pais: Number(paisElegido.codigo), paisNombre: paisElegido.descripcion, idImpositivo: idImpositivo.trim(), moneda: monedaExt, formaPago },
+      items: items.map((it) => ({ descripcion: it.desc, cantidad: parseNum(it.cant), unidad: it.unidad, precioUnitario: parseNum(it.precio) })),
+    });
+    setEmitiendo(false);
+    if (res.ok) {
+      borrarBorrador(cuentaId);
+      router.push(`/app/facturas/emitida?id=${res.dato.id}`);
+      return;
+    }
+    if (res.codigo === 'no_guardado') {
+      borrarBorrador(cuentaId);
+      setYaAutorizada(true);
+    }
+    setEmitirMsg(res);
+  }
+
   async function emitir() {
     setEmitirMsg(null);
     if (!enLinea()) {
@@ -461,8 +522,7 @@ function FormularioFactura() {
       return;
     }
     if (esE) {
-      // La Factura E usa WSFEX (otro web service), que todavía no integramos.
-      setEmitirMsg({ ok: false, estado: 501, mensaje: 'La Factura E (exportación) se emite con el web service WSFEX de ARCA, que estamos integrando. Es parte del plan Pro.' });
+      await emitirE();
       return;
     }
     if (!esCF && !padron && cuit.replace(/\D/g, '').length < 7) {
@@ -548,7 +608,7 @@ function FormularioFactura() {
         </div>
         <span className="inline-flex items-center gap-2.5 rounded-input bg-primario-suave px-4 py-2.5 font-bold text-primario-oscuro">
           <span className="rounded-lg bg-primario px-2.5 py-0.5 text-white">{tipo}</span>
-          {esE ? 'Factura E · Exportación' : `Factura ${tipo} · Punto de venta ${puntoVenta}`}
+          {esE ? `Factura E · Exportación${expo?.puntoVenta ? ` · Punto de venta ${expo.puntoVenta}` : ''}` : `Factura ${tipo} · Punto de venta ${puntoVenta}`}
         </span>
       </div>
 
@@ -676,10 +736,12 @@ function FormularioFactura() {
                 </div>
                 <div className="grid items-end gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
                   <label className={labelCls}>Nombre o razón social<input type="text" value={nombreExt} onChange={(e) => setNombreExt(e.target.value)} className={inputCls} placeholder="Acme Corp." /></label>
-                  <label className={labelCls}>País de destino<Select ariaLabel="País de destino" value={pais} onChange={setPais} options={paises().map((p) => p.nombre)} /></label>
+                  <label className={labelCls}>País de destino{nombresPaises.length ? <Select ariaLabel="País de destino" value={pais} onChange={setPais} options={nombresPaises} /> : <span className={`${inputCls} flex items-center text-texto-tenue`}>{expoMsg ? 'No pudimos traer los países' : 'Buscando en ARCA…'}</span>}</label>
                   <label className={labelCls}>ID impositivo<input type="text" value={idImpositivo} onChange={(e) => setIdImpositivo(e.target.value)} className={inputCls} placeholder="Tax ID / VAT / EIN" /></label>
                   <label className={labelCls}>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} placeholder="cliente@ejemplo.com" /></label>
                 </div>
+                {expoMsg && <Aviso res={expoMsg} />}
+                {expo?.avisoPuntoVenta && <Aviso res={{ ok: false, estado: 409, codigo: 'sin_punto_venta_e', mensaje: expo.avisoPuntoVenta } as ErrorApi} />}
               </>
             )}
           </section>
@@ -722,9 +784,13 @@ function FormularioFactura() {
               {esE ? (
                 <>
                   <label className={labelCls}>Moneda<Select ariaLabel="Moneda" value={monedaExt} onChange={setMonedaExt} options={MONEDAS_EXT.map((m) => ({ value: m.id, label: m.label }))} /></label>
-                  <label className={labelCls}>Cotización (en $)<input type="text" inputMode="decimal" value={cotizacion} onChange={(e) => setCotizacion(e.target.value)} onBlur={(e) => setCotizacion(e.target.value.trim() ? fmtNum(parseNum(e.target.value)) : '')} className={inputCls} placeholder="1.000,00" /></label>
+                  <div className={labelCls}>
+                    Cotización oficial
+                    <span className={`${inputCls} flex items-center justify-between gap-2 bg-fondo tabular-nums`}>
+                      {expo ? <><span className="font-semibold text-texto">{pesos(ctz, true)}</span><span className="whitespace-nowrap text-texto-tenue">ARCA · {fechaTexto(expo.cotizacion.fecha).slice(0, 5)}</span></> : <span className="text-texto-tenue">{expoMsg ? 'Sin cotización' : 'Buscando en ARCA…'}</span>}
+                    </span>
+                  </div>
                   <label className={labelCls}>Forma de pago<Select ariaLabel="Forma de pago" value={formaPago} onChange={setFormaPago} options={FORMAS_PAGO} /></label>
-                  <label className={labelCls}>Incoterms<Select ariaLabel="Incoterms" value={incoterms} onChange={setIncoterms} options={INCOTERMS} /></label>
                 </>
               ) : (
                 <label className={labelCls}>Moneda<Select ariaLabel="Moneda" value="ARS" onChange={() => {}} options={[{ value: 'ARS', label: 'Pesos argentinos (ARS)' }]} /></label>
@@ -856,6 +922,9 @@ function FormularioFactura() {
             <div className="@container flex flex-col gap-0.5 border-t-[1.5px] border-dashed border-borde pt-3.5">
               <strong>Total</strong>
               <span className="whitespace-nowrap text-right font-display text-[26px] font-semibold tabular-nums @[260px]:text-[32px]">{fmt(total, simboloMoneda)}</span>
+              {esE && ctz > 0 && total > 0 && (
+                <span className="text-right text-texto-tenue tabular-nums">Son {pesos(total * ctz)} para tu monotributo</span>
+              )}
             </div>
             {emitirMsg && <Aviso res={emitirMsg} />}
             <button type="button" onClick={emitir} disabled={emitiendo || yaAutorizada || !online} className="btn-lift flex h-12 items-center justify-center gap-2 rounded-full bg-primario text-base font-bold text-white shadow-boton disabled:opacity-60">

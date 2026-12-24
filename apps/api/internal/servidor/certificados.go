@@ -100,12 +100,22 @@ func (c *ClientesArca) sinCertificadoPropio(cuit string) bool {
 }
 
 func (c *ClientesArca) propio(cuit string, cert *datos.Certificado) (*arca.Wsfe, error) {
+	cl, err := c.clientePropio(cuit, cert)
+	if err != nil {
+		return nil, err
+	}
+	return cl.wsfe, nil
+}
+
+// clientePropio arma (una sola vez por certificado) los clientes de WSFEv1 y WSFEX con el certificado
+// de la cuenta. Comparten la caché de tickets (uno por servicio).
+func (c *ClientesArca) clientePropio(cuit string, cert *datos.Certificado) (*clientesCuenta, error) {
 	suma := sha256.Sum256([]byte(cert.Certificado))
 	id := cuit + "-" + hex.EncodeToString(suma[:8])
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if w, ok := c.propios[id]; ok {
-		return w, nil
+	if cl, ok := c.propios[id]; ok {
+		return cl, nil
 	}
 	key, err := descifrar(c.ClaveCertificados, cert.ClaveCifrada)
 	if err != nil {
@@ -115,12 +125,32 @@ func (c *ClientesArca) propio(cuit string, cert *datos.Certificado) (*arca.Wsfe,
 	cfg.CuitCertificado = cuit
 	cfg.CertPEM = []byte(cert.Certificado)
 	cfg.KeyPEM = key
-	w := arca.NuevoWsfe(cfg, arca.NuevaCacheTickets(cfg), cuit)
+	tickets := arca.NuevaCacheTickets(cfg)
+	cl := &clientesCuenta{wsfe: arca.NuevoWsfe(cfg, tickets, cuit), wsfex: arca.NuevoWsfex(cfg, tickets, cuit)}
 	if c.propios == nil {
-		c.propios = map[string]*arca.Wsfe{}
+		c.propios = map[string]*clientesCuenta{}
 	}
-	c.propios[id] = w
-	return w, nil
+	c.propios[id] = cl
+	return cl, nil
+}
+
+// WsfexDeCuenta devuelve el cliente de WSFEX (Factura E) de la cuenta, con las mismas reglas que WsfeDeCuenta.
+func (c *ClientesArca) WsfexDeCuenta(ctx context.Context, d datos.Datos, cuenta datos.Cuenta) (*arca.Wsfex, error) {
+	cert, err := d.Certificado(ctx, cuenta.ID)
+	if err != nil {
+		return nil, err
+	}
+	if cert != nil && cert.Certificado != "" && cert.Cuit == cuenta.Cuit {
+		cl, err := c.clientePropio(cuenta.Cuit, cert)
+		if err != nil {
+			return nil, err
+		}
+		return cl.wsfex, nil
+	}
+	if c.sinCertificadoPropio(cuenta.Cuit) {
+		return c.WsfexDe(cuenta.Cuit), nil
+	}
+	return nil, errFaltaCertificado
 }
 
 // estadoCertificado es lo que ve la web del certificado de la cuenta.

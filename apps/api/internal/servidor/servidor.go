@@ -136,6 +136,7 @@ func Nuevo(o Opciones) http.Handler {
 	mux.Handle("GET /arca/puntos-venta", s.ruta(s.arcaPuntosVenta))
 	mux.Handle("GET /arca/condiciones-iva", s.ruta(s.arcaCondicionesIva))
 	mux.Handle("GET /arca/padron/{cuit}", s.ruta(s.arcaPadron))
+	mux.Handle("GET /arca/exportacion", s.ruta(s.arcaExportacion))
 	mux.Handle("POST /facturas", s.ruta(s.emitirFactura))
 	mux.Handle("GET /cuenta", s.ruta(s.verCuenta))
 	mux.Handle("PUT /cuenta/cuit", s.ruta(s.asignarCuit))
